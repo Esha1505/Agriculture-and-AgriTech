@@ -12,21 +12,21 @@
 |-------|-----|---------------|----------------------------|---------|----------------------|
 |                           <!-- PHASE 2: Core modules -->                                  |
 |-------|-----|---------------|----------------------------|---------|----------------------|
-| 11-19 | M1  | Farmer        | Farmer struct, linked list | Working | Add search/delete    |
-| 11-20 | M1  | Farmer,Buyer  | Add/search/delete records  | Working | Add file save        |
+| 11-19 | M1  | Farmer        | Farmer struct, linked list | Done    | Add search/delete    |
+| 11-20 | M1  | Farmer,Buyer  | Add/search/delete records  | Done    | Add file save        |
 | 11-19 | M2  | Procurement   | Lot struct, priority queue | Done    | Pickup scheduling    |
 | 11-21 | M2  | Procurement   | Lot pickup queue           | Done    | Need Farmer ID       |
-| 11-20 | M3  | Inventory     | Produce struct,            | Working | Stock update         |
-| 11-22 | M3  | Inventory     | Stock add/remove/check     | Working | Test collisions      |
-| 11-21 | M4  | Orders        | Order struct, FIFO queue   | Working | Place/cancel order   |
-| 11-23 | M4  | Orders        | Place and cancel order     | Working | Needs checkStock()   |
+| 11-20 | M3  | Inventory     | Produce struct,            | Done    | Stock update         |
+| 11-22 | M3  | Inventory     | Stock add/remove/check     | Done    | Test collisions      |
+| 11-21 | M4  | Orders        | Order struct, FIFO queue   | Done    | Place/cancel order   |
+| 11-23 | M4  | Orders        | Place and cancel order     | Done    | Needs checkStock()   |
 |-------|-----|---------------|----------------------------|---------|----------------------|
 |                          <!-- PHASE 3: File handling -->                                  |
 |-------|-----|---------------|----------------------------|---------|----------------------|
-| 11-24 | M1  | Farmer,Buyer  | Added file save/load       | Working | Test with main.cpp   |
+| 11-24 | M1  | Farmer,Buyer  | Added file save/load       | Done    | Test with main.cpp   |
 | 11-24 | M2  | Procurement   | Save/load lots to file     | Done    | Connect Farmer ID    |
-| 11-25 | M3  | Inventory     | Save/load stock to file    | Working | Share Inventory.h    |
-| 11-25 | M4  | Orders        | Save/load orders to file   | Working | Link to Inventory    |
+| 11-25 | M3  | Inventory     | Save/load stock to file    | Done    | Share Inventory.h    |
+| 11-25 | M4  | Orders        | Save/load orders to file   | Done    | Link to Inventory    |
 |-------|-----|---------------|----------------------------|---------|----------------------|
 |                               <!-- PHASE 4: Integration -->                               |
 |-------|-----|---------------|----------------------------|---------|----------------------|

@@ -22,10 +22,10 @@
 ## Work Log
 | Date  | Who | Module       | Work Done              | Status     | Next Step          |
 |-------|-----|--------------|------------------------|------------|--------------------|
-| 11-20 | M1  | Farmer,Buyer | Add/search/delete list | Working    | Save farmers.txt   |
+| 11-20 | M1  | Farmer,Buyer | Add/search/delete list | Done       | Save farmers.txt   |
 | 11-21 | M2  | Procurement  | Priority queue, pickup | Done       | Need Farmer lookup |
-| 11-22 | M3  | Inventory    | Hash table for stock   | Working    | Test collisions    |
-| 11-23 | M4  | Orders       | Order queue (FIFO)     | Working    | Needs checkStock() |
+| 11-22 | M3  | Inventory    | Hash table for stock   | Done       | Test collisions    |
+| 11-23 | M4  | Orders       | Order queue (FIFO)     | Done       | Needs checkStock() |
 | 11-24 | All | main.cpp     | Integrated all modules | Blocked    | Fix linker error   |
 
 ## Meeting Log
@@ -40,10 +40,10 @@
 
 | Date  | Who | Module       | Work Done                   | Status     | Next Step          |
 |-------|-----|--------------|-----------------------------|------------|--------------------|
-| 11-26 | M1  | Farmer,Buyer | Added file save/load        | Working    | Test with main.cpp |
+| 11-26 | M1  | Farmer,Buyer | Added file save/load        | Done       | Test with main.cpp |
 | 11-26 | M2  | Procurement  | Save/load lots to file      | Done       | Connect Farmer ID  |
-| 11-26 | M3  | Inventory    | Save/load stock to file     | Working    | Share Inventory.h  |
-| 11-26 | M4  | Orders       | Save/load orders to file    | Working    | Link to Inventory  |
+| 11-26 | M3  | Inventory    | Save/load stock to file     | Done       | Share Inventory.h  |
+| 11-26 | M4  | Orders       | Save/load orders to file    | Done       | Link to Inventory  |
 
 **26-11-2026 (all 4 present)**
 - All 4 decided - to do `file-handling` by Friday.
