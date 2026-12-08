@@ -8,72 +8,53 @@
 #include <iomanip>
 #include <string>
 #include <vector>
-#include <queue>
 #include <algorithm>
-#include <functional>
 #include <cctype>
-#include <stdexcept>
 #include <cmath>
+#include <limits>
 
 using namespace std;
 
-// ==========================================
-// DATA STRUCTURES
-// ==========================================
-
 struct Buyer {
-    string id;
-    string name;
-    string phone;
-    string address;
+    string id, name, phone, address;
 };
 
 struct Product {
-    string id;
-    string name;
-    string grade;
-    string quantityInfo;
+    string id, name, grade;
 };
 
+// These fields and types match Member 2's Lot class.
 struct Lot {
-    int lotId;
-    int farmerId;
+    int lotId = 0;
+    string farmerId;
     string produceName;
-    float quantity;
-    float price;
-    int shelfLife;
+    float quantity = 0;
+    float price = 0;
+    int shelf_life = 0;
     string status;
 };
 
 struct Order {
-    string orderID;
-    string buyerID;
-    string produceID;
-    string grade;
-    float quantity;
-    int priority;
+    string orderID, buyerID, produceID, grade;
+    float quantity = 0;
+    int priority = 1;
     string status;
 };
 
 struct Delivery {
-    string deliveryID;
-    string orderID;
-    string buyerID;
-    string produceID;
-    int lotID;
-    float quantity;
+    string deliveryID, orderID, buyerID, produceID;
+    int lotID = 0;
+    float quantity = 0;
     string status;
 };
 
-// ==========================================
-// GLOBAL DATA
-// ==========================================
-
 extern vector<Order> orders;
 
-// ==========================================
-// FUNCTION DECLARATIONS
-// ==========================================
+extern const string BUYER_FILE;
+extern const string PRODUCE_FILE;
+extern const string LOT_FILE;
+extern const string ORDER_FILE;
+extern const string DELIVERY_FILE;
 
 string toLowerCase(string value);
 string trim(string value);
@@ -82,24 +63,22 @@ string getStatusColor(string status);
 vector<Buyer> loadBuyers();
 vector<Product> loadProducts();
 vector<Lot> loadLots();
+vector<Delivery> loadDeliveries();
 
-void saveLots(const vector<Lot>& lots);
+bool saveLots(const vector<Lot>& lots);
+bool saveOrders();
+bool saveDelivery(const Delivery& delivery);
+bool saveAllDeliveries(const vector<Delivery>& deliveries);
 
 void loadOrders();
-void saveOrders();
-
-vector<Delivery> loadDeliveries();
-void saveDelivery(const Delivery& d);
-void saveAllDeliveries(const vector<Delivery>& deliveries);
 
 string generateOrderID();
 string generateDeliveryID();
 
 bool buyerExists(const string& id, const vector<Buyer>& buyers);
 Product* findProduct(const string& id, vector<Product>& products);
-bool orderExists(const string& id);
 
-string getNonEmptyInput(string message);
+string getNonEmptyInput(const string& message);
 float getPositiveQuantity();
 int getPriority();
 
@@ -111,7 +90,11 @@ void displayPriorityList();
 void processDistribution();
 
 void displayAllDeliveries(const vector<Delivery>& deliveries);
-void updateDeliveryStatus(string deliveryID, string oldStatus, string newStatus);
+void updateDeliveryStatus(
+    string deliveryID,
+    string oldStatus,
+    string newStatus
+);
 void manageDeliveries();
 
 void showOrderReports();
