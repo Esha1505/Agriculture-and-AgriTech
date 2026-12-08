@@ -1,726 +1,1337 @@
 
-#include <iostream>
-#include <fstream>
-#include <sstream>
-#include <string>
-#include <vector>
-#include <queue>
-#include <iomanip>
-#include <algorithm>
-#include <cctype>
+#include "order.h"
 
-using namespace std;
+// ==========================================
+// FILE PATHS
+// ==========================================
 
-struct Order
-{
-    string orderID;
-    string buyerID;
-    string produceID;
-    string grade;
-    int quantity;
-    int priority;       // 1 = Urgent, 0 = Normal
-    string status;
-};
+const string BUYER_FILE = "buyers.txt";
+const string PRODUCE_FILE = "produce.txt";
+const string LOT_FILE = "../Data/lots.txt";
+const string ORDER_FILE = "orders.txt";
+const string DELIVERY_FILE = "deliveries.txt";
 
-struct Buyer
-{
-    string buyerID;
-    string name;
-    string location;
-};
+// ==========================================
+// TERMINAL COLORS
+// ==========================================
+
+#define RESET       "\033[0m"
+#define RED         "\033[31m"
+#define GREEN       "\033[32m"
+#define YELLOW      "\033[33m"
+#define BLUE        "\033[34m"
+#define MAGENTA     "\033[35m"
+#define CYAN        "\033[36m"
+#define WHITE       "\033[37m"
+#define BOLD        "\033[1m"
+
+#define TITLE       "\033[1;36m"
+#define HEADER      "\033[1;34m"
+#define SUCCESS     "\033[1;32m"
+#define WARNING     "\033[1;33m"
+#define ERROR       "\033[1;31m"
+
+// ==========================================
+// GLOBAL DATA
+// ==========================================
 
 vector<Order> orders;
-queue<string> fifoQueue;
-
-// Priority Queue comparator
-struct PriorityCompare
-{
-    bool operator()(const Order& a, const Order& b) const
-    {
-        if (a.priority != b.priority)
-            return a.priority < b.priority;
-
-        return a.orderID > b.orderID;
-    }
-};
-
-priority_queue<Order, vector<Order>, PriorityCompare> priorityQueue;
-
-void showOrderReports(const vector<Order>& orders);
 
 // ==========================================
-// CREATE REQUIRED FILES
+// STRING HELPERS
 // ==========================================
 
-void createRequiredFiles()
-{
-    string filenames[] = {
-        "buyers.txt",
-        "produce.txt",
-        "orders.txt",
-        "deliveries.txt"
-    };
+string toLowerCase(string value) {
+    transform(value.begin(), value.end(), value.begin(),
+        [](unsigned char c) {
+            return static_cast<char>(tolower(c));
+        });
 
-    for (const string& filename : filenames)
-    {
-        ofstream file(filename, ios::app);
-
-        if (!file)
-            cout << "Unable to create " << filename << endl;
-    }
+    return value;
 }
 
-// ==========================================
-// TRIM INPUT
-// ==========================================
+string trim(string value) {
+    size_t first = value.find_first_not_of(" \t\r\n");
 
-string trim(string value)
-{
-    size_t start = value.find_first_not_of(" \t\r\n");
-
-    if (start == string::npos)
+    if (first == string::npos) {
         return "";
-
-    size_t end = value.find_last_not_of(" \t\r\n");
-
-    return value.substr(start, end - start + 1);
-}
-
-// ==========================================
-// VALIDATE TEXT
-// ==========================================
-
-bool validText(const string& value)
-{
-    if (value.empty())
-        return false;
-
-    for (char ch : value)
-    {
-        if (ch == '|' || ch == ',')
-            return false;
     }
 
-    return true;
+    size_t last = value.find_last_not_of(" \t\r\n");
+
+    return value.substr(first, last - first + 1);
 }
 
 // ==========================================
-// INPUT FUNCTIONS
+// STATUS COLOR
 // ==========================================
 
-string readString(const string& message)
-{
-    string value;
+string getStatusColor(string status) {
+    status = toLowerCase(status);
 
-    while (true)
-    {
-        cout << message;
-        getline(cin, value);
+    if (status == "pending")
+        return YELLOW;
 
-        value = trim(value);
+    if (status == "allocated")
+        return CYAN;
 
-        if (validText(value))
-            return value;
+    if (status == "cancelled")
+        return RED;
 
-        cout << "Invalid input! Empty values and | or , are not allowed.\n";
-    }
-}
+    if (status == "dispatched")
+        return BLUE;
 
-int readPositiveInteger(const string& message)
-{
-    string input;
-    int value;
-    char extra;
+    if (status == "delivered")
+        return GREEN;
 
-    while (true)
-    {
-        cout << message;
-        getline(cin, input);
+    if (status == "collected")
+        return GREEN;
 
-        stringstream ss(input);
+    if (status == "scheduled")
+        return CYAN;
 
-        if (ss >> value && !(ss >> extra) && value > 0)
-            return value;
-
-        cout << "Invalid input! Enter a positive whole number.\n";
-    }
-}
-
-int readMenuChoice(const string& message, int minimum, int maximum)
-{
-    string input;
-    int choice;
-    char extra;
-
-    while (true)
-    {
-        cout << message;
-        getline(cin, input);
-
-        stringstream ss(input);
-
-        if (ss >> choice &&
-            !(ss >> extra) &&
-            choice >= minimum &&
-            choice <= maximum)
-        {
-            return choice;
-        }
-
-        cout << "Invalid choice! Enter "
-             << minimum << " to " << maximum << ".\n";
-    }
-}
-
-int readPriority()
-{
-    cout << "\nSelect Priority:\n";
-    cout << "1. Urgent\n";
-    cout << "2. Normal\n";
-
-    int choice = readMenuChoice("Enter choice: ", 1, 2);
-
-    return (choice == 1) ? 1 : 0;
+    return WHITE;
 }
 
 // ==========================================
-// LOAD BUYERS
+// FILE READING - BUYERS
 // ==========================================
 
-vector<Buyer> loadBuyers()
-{
+vector<Buyer> loadBuyers() {
     vector<Buyer> buyers;
 
-    ifstream file("buyers.txt");
+    ifstream file(BUYER_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to open " << BUYER_FILE
+             << RESET << endl;
+        return buyers;
+    }
+
     string line;
 
-    while (getline(file, line))
-    {
-        if (trim(line).empty())
-            continue;
-
+    while (getline(file, line)) {
         stringstream ss(line);
-        Buyer buyer;
+        Buyer b;
 
-        if (getline(ss, buyer.buyerID, '|') &&
-            getline(ss, buyer.name, '|') &&
-            getline(ss, buyer.location))
-        {
-            buyer.buyerID = trim(buyer.buyerID);
-            buyer.name = trim(buyer.name);
-            buyer.location = trim(buyer.location);
+        getline(ss, b.id, '|');
+        getline(ss, b.name, '|');
+        getline(ss, b.phone, '|');
+        getline(ss, b.address);
 
-            if (!buyer.buyerID.empty() &&
-                !buyer.name.empty() &&
-                !buyer.location.empty())
-            {
-                buyers.push_back(buyer);
-            }
+        b.id = trim(b.id);
+        b.name = trim(b.name);
+        b.phone = trim(b.phone);
+        b.address = trim(b.address);
+
+        if (!b.id.empty()) {
+            buyers.push_back(b);
         }
     }
+
+    file.close();
 
     return buyers;
 }
 
 // ==========================================
-// GENERATE BUYER ID
+// FILE READING - PRODUCTS
 // ==========================================
 
-string generateBuyerID(const vector<Buyer>& buyers)
-{
-    int maximumID = 0;
+vector<Product> loadProducts() {
+    vector<Product> products;
 
-    for (const Buyer& buyer : buyers)
-    {
-        if (buyer.buyerID.rfind("BUY", 0) == 0)
-        {
-            try
-            {
-                int number = stoi(buyer.buyerID.substr(3));
-                maximumID = max(maximumID, number);
+    ifstream file(PRODUCE_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to open " << PRODUCE_FILE
+             << RESET << endl;
+        return products;
+    }
+
+    string line;
+
+    while (getline(file, line)) {
+        stringstream ss(line);
+        Product p;
+
+        getline(ss, p.id, '|');
+        getline(ss, p.name, '|');
+        getline(ss, p.grade, '|');
+        getline(ss, p.quantityInfo);
+
+        p.id = trim(p.id);
+        p.name = trim(p.name);
+        p.grade = trim(p.grade);
+        p.quantityInfo = trim(p.quantityInfo);
+
+        if (!p.id.empty()) {
+            products.push_back(p);
+        }
+    }
+
+    file.close();
+
+    return products;
+}
+
+// ==========================================
+// FILE READING - LOTS
+// ==========================================
+
+vector<Lot> loadLots() {
+    vector<Lot> lots;
+
+    ifstream file(LOT_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to open " << LOT_FILE
+             << RESET << endl;
+        return lots;
+    }
+
+    string line;
+
+    while (getline(file, line)) {
+        stringstream ss(line);
+        Lot l;
+
+        if (ss >> l.lotId
+               >> l.farmerId
+               >> l.produceName
+               >> l.quantity
+               >> l.price
+               >> l.shelfLife
+               >> l.status) {
+
+            lots.push_back(l);
+        }
+    }
+
+    file.close();
+
+    return lots;
+}
+
+// ==========================================
+// SAVE LOTS
+// ==========================================
+
+void saveLots(const vector<Lot>& lots) {
+    ofstream file(LOT_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to save lots file!"
+             << RESET << endl;
+        return;
+    }
+
+    for (const Lot& l : lots) {
+        file << l.lotId << " "
+             << l.farmerId << " "
+             << l.produceName << " "
+             << fixed << setprecision(2) << l.quantity << " "
+             << l.price << " "
+             << l.shelfLife << " "
+             << l.status << "\n";
+    }
+
+    file.close();
+}
+
+// ==========================================
+// ORDER FILE OPERATIONS
+// ==========================================
+
+void loadOrders() {
+    orders.clear();
+
+    ifstream file(ORDER_FILE);
+
+    if (!file.is_open()) {
+        return;
+    }
+
+    string line;
+
+    while (getline(file, line)) {
+        stringstream ss(line);
+        Order o;
+
+        string quantityText;
+        string priorityText;
+
+        getline(ss, o.orderID, '|');
+        getline(ss, o.buyerID, '|');
+        getline(ss, o.produceID, '|');
+        getline(ss, o.grade, '|');
+        getline(ss, quantityText, '|');
+        getline(ss, priorityText, '|');
+        getline(ss, o.status);
+
+        try {
+            o.quantity = stof(quantityText);
+            o.priority = stoi(priorityText);
+        }
+        catch (...) {
+            continue;
+        }
+
+        o.orderID = trim(o.orderID);
+        o.buyerID = trim(o.buyerID);
+        o.produceID = trim(o.produceID);
+        o.grade = trim(o.grade);
+        o.status = trim(o.status);
+
+        if (!o.orderID.empty()) {
+            orders.push_back(o);
+        }
+    }
+
+    file.close();
+}
+
+void saveOrders() {
+    ofstream file(ORDER_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to save orders!"
+             << RESET << endl;
+        return;
+    }
+
+    for (const Order& o : orders) {
+        file << o.orderID << "|"
+             << o.buyerID << "|"
+             << o.produceID << "|"
+             << o.grade << "|"
+             << fixed << setprecision(2) << o.quantity << "|"
+             << o.priority << "|"
+             << o.status << "\n";
+    }
+
+    file.close();
+}
+
+// ==========================================
+// DELIVERY FILE OPERATIONS
+// ==========================================
+
+vector<Delivery> loadDeliveries() {
+    vector<Delivery> deliveries;
+
+    ifstream file(DELIVERY_FILE);
+
+    if (!file.is_open()) {
+        return deliveries;
+    }
+
+    string line;
+
+    while (getline(file, line)) {
+        stringstream ss(line);
+        Delivery d;
+
+        string lotText;
+        string quantityText;
+
+        getline(ss, d.deliveryID, '|');
+        getline(ss, d.orderID, '|');
+        getline(ss, d.buyerID, '|');
+        getline(ss, d.produceID, '|');
+        getline(ss, lotText, '|');
+        getline(ss, quantityText, '|');
+        getline(ss, d.status);
+
+        try {
+            d.lotID = stoi(lotText);
+            d.quantity = stof(quantityText);
+        }
+        catch (...) {
+            continue;
+        }
+
+        d.deliveryID = trim(d.deliveryID);
+        d.orderID = trim(d.orderID);
+        d.buyerID = trim(d.buyerID);
+        d.produceID = trim(d.produceID);
+        d.status = trim(d.status);
+
+        deliveries.push_back(d);
+    }
+
+    file.close();
+
+    return deliveries;
+}
+
+void saveDelivery(const Delivery& d) {
+    ofstream file(DELIVERY_FILE, ios::app);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to save delivery!"
+             << RESET << endl;
+        return;
+    }
+
+    file << d.deliveryID << "|"
+         << d.orderID << "|"
+         << d.buyerID << "|"
+         << d.produceID << "|"
+         << d.lotID << "|"
+         << fixed << setprecision(2) << d.quantity << "|"
+         << d.status << "\n";
+
+    file.close();
+}
+
+void saveAllDeliveries(const vector<Delivery>& deliveries) {
+    ofstream file(DELIVERY_FILE);
+
+    if (!file.is_open()) {
+        cout << ERROR << "Unable to update deliveries.txt!"
+             << RESET << endl;
+        return;
+    }
+
+    for (const Delivery& d : deliveries) {
+        file << d.deliveryID << "|"
+             << d.orderID << "|"
+             << d.buyerID << "|"
+             << d.produceID << "|"
+             << d.lotID << "|"
+             << fixed << setprecision(2) << d.quantity << "|"
+             << d.status << "\n";
+    }
+
+    file.close();
+}
+
+// ==========================================
+// ID GENERATION
+// ==========================================
+
+string generateOrderID() {
+    int highest = 0;
+
+    for (const Order& o : orders) {
+        if (o.orderID.size() > 3 &&
+            o.orderID.substr(0, 3) == "ORD") {
+
+            try {
+                highest = max(
+                    highest,
+                    stoi(o.orderID.substr(3))
+                );
             }
-            catch (...)
-            {
-                continue;
-            }
+            catch (...) {}
         }
     }
 
     stringstream ss;
-    ss << "BUY" << setw(3) << setfill('0') << maximumID + 1;
+
+    ss << "ORD"
+       << setw(3) << setfill('0')
+       << highest + 1;
+
+    return ss.str();
+}
+
+string generateDeliveryID() {
+    vector<Delivery> deliveries = loadDeliveries();
+
+    int highest = 0;
+
+    for (const Delivery& d : deliveries) {
+        if (d.deliveryID.size() > 3 &&
+            d.deliveryID.substr(0, 3) == "DLV") {
+
+            try {
+                highest = max(
+                    highest,
+                    stoi(d.deliveryID.substr(3))
+                );
+            }
+            catch (...) {}
+        }
+    }
+
+    stringstream ss;
+
+    ss << "DLV"
+       << setw(3) << setfill('0')
+       << highest + 1;
 
     return ss.str();
 }
 
 // ==========================================
-// FIND OR REGISTER BUYER
+// FIND RECORDS
 // ==========================================
 
-string registerOrFindBuyer()
-{
-    cout << "\n========== BUYER DETAILS ==========\n";
-
-    string name = readString("Enter Buyer Name: ");
-    string location = readString("Enter Buyer Location: ");
-
-    vector<Buyer> buyers = loadBuyers();
-
-    // Check existing buyer
-    for (const Buyer& buyer : buyers)
-    {
-        if (buyer.name == name &&
-            buyer.location == location)
-        {
-            cout << "\nExisting buyer found!\n";
-            cout << "Buyer ID: " << buyer.buyerID << endl;
-
-            return buyer.buyerID;
+bool buyerExists(
+    const string& id,
+    const vector<Buyer>& buyers
+) {
+    for (const Buyer& b : buyers) {
+        if (toLowerCase(b.id) == toLowerCase(id)) {
+            return true;
         }
     }
 
-    // Generate new Buyer ID
-    Buyer newBuyer;
-
-    newBuyer.buyerID = generateBuyerID(buyers);
-    newBuyer.name = name;
-    newBuyer.location = location;
-
-    ofstream file("buyers.txt", ios::app);
-
-    if (!file)
-    {
-        cout << "Error saving buyer details!\n";
-        return "";
-    }
-
-    file << newBuyer.buyerID << "|"
-         << newBuyer.name << "|"
-         << newBuyer.location << "\n";
-
-    file.close();
-
-    cout << "\nBuyer registered successfully!\n";
-    cout << "Generated Buyer ID: "
-         << newBuyer.buyerID << endl;
-
-    return newBuyer.buyerID;
+    return false;
 }
 
-// ==========================================
-// VALIDATE PRODUCE ID
-// ==========================================
+Product* findProduct(
+    const string& id,
+    vector<Product>& products
+) {
+    for (Product& p : products) {
+        if (toLowerCase(p.id) == toLowerCase(id)) {
+            return &p;
+        }
+    }
 
-bool validateProduceID(const string& id)
-{
-    ifstream file("produce.txt");
+    return nullptr;
+}
 
-    if (!file)
-        return false;
-
-    string line;
-
-    while (getline(file, line))
-    {
-        size_t separator = line.find_first_of("|,");
-
-        string existingID = (separator == string::npos)
-                                ? trim(line)
-                                : trim(line.substr(0, separator));
-
-        if (existingID == id)
+bool orderExists(const string& id) {
+    for (const Order& o : orders) {
+        if (toLowerCase(o.orderID) == toLowerCase(id)) {
             return true;
+        }
     }
 
     return false;
 }
 
 // ==========================================
-// GENERATE ORDER ID
+// INPUT VALIDATION
 // ==========================================
 
-string generateOrderID()
-{
-    int maximumID = 0;
+string getNonEmptyInput(string message) {
+    string value;
 
-    for (const Order& order : orders)
-    {
-        if (order.orderID.rfind("ORD", 0) == 0)
-        {
-            try
-            {
-                maximumID = max(
-                    maximumID,
-                    stoi(order.orderID.substr(3))
-                );
+    while (true) {
+        cout << message;
+        getline(cin, value);
+
+        value = trim(value);
+
+        if (!value.empty()) {
+            return value;
+        }
+
+        cout << WARNING
+             << "Input cannot be empty. Try again.\n"
+             << RESET;
+    }
+}
+
+float getPositiveQuantity() {
+    string input;
+
+    while (true) {
+        cout << "Enter Quantity: ";
+        getline(cin, input);
+
+        try {
+            size_t pos;
+            float value = stof(input, &pos);
+
+            if (pos == input.size() &&
+                value > 0 &&
+                std::isfinite(value)) {
+
+                return value;
             }
-            catch (...)
-            {
-                continue;
-            }
         }
-    }
+        catch (...) {}
 
-    stringstream ss;
-    ss << "ORD" << setw(3) << setfill('0') << maximumID + 1;
-
-    return ss.str();
-}
-
-// ==========================================
-// REBUILD QUEUES
-// ==========================================
-
-void rebuildQueues()
-{
-    fifoQueue = queue<string>();
-
-    priorityQueue =
-        priority_queue<Order, vector<Order>, PriorityCompare>();
-
-    for (const Order& order : orders)
-    {
-        if (order.status == "Pending")
-        {
-            fifoQueue.push(order.orderID);
-            priorityQueue.push(order);
-        }
+        cout << ERROR
+             << "Invalid quantity! Enter a number greater than zero.\n"
+             << RESET;
     }
 }
 
-// ==========================================
-// SAVE ORDERS
-// ==========================================
+int getPriority() {
+    string input;
 
-void saveOrders()
-{
-    ofstream file("orders.txt");
+    while (true) {
+        cout << "Enter Priority (1 = High, 2 = Medium, 3 = Low): ";
+        getline(cin, input);
 
-    if (!file)
-    {
-        cout << "Error saving orders!\n";
-        return;
-    }
+        if (input == "1" ||
+            input == "2" ||
+            input == "3") {
 
-    for (const Order& order : orders)
-    {
-        file << order.orderID << "|"
-             << order.buyerID << "|"
-             << order.produceID << "|"
-             << order.grade << "|"
-             << order.quantity << "|"
-             << order.priority << "|"
-             << order.status << "\n";
-    }
-}
-
-// ==========================================
-// LOAD ORDERS
-// ==========================================
-
-void loadOrders()
-{
-    orders.clear();
-
-    ifstream file("orders.txt");
-    string line;
-
-    while (getline(file, line))
-    {
-        if (trim(line).empty())
-            continue;
-
-        stringstream ss(line);
-        Order order;
-
-        string quantity, priority;
-
-        if (!getline(ss, order.orderID, '|')) continue;
-        if (!getline(ss, order.buyerID, '|')) continue;
-        if (!getline(ss, order.produceID, '|')) continue;
-        if (!getline(ss, order.grade, '|')) continue;
-        if (!getline(ss, quantity, '|')) continue;
-        if (!getline(ss, priority, '|')) continue;
-        if (!getline(ss, order.status)) continue;
-
-        try
-        {
-            size_t pos1, pos2;
-
-            order.quantity = stoi(quantity, &pos1);
-            order.priority = stoi(priority, &pos2);
-
-            if (pos1 != quantity.size() ||
-                pos2 != priority.size() ||
-                order.quantity <= 0 ||
-                (order.priority != 0 && order.priority != 1))
-                continue;
-        }
-        catch (...)
-        {
-            continue;
+            return stoi(input);
         }
 
-        order.orderID = trim(order.orderID);
-        order.buyerID = trim(order.buyerID);
-        order.produceID = trim(order.produceID);
-        order.grade = trim(order.grade);
-        order.status = trim(order.status);
-
-        if (order.status != "Pending" &&
-            order.status != "Cancelled")
-            continue;
-
-        orders.push_back(order);
+        cout << ERROR
+             << "Invalid priority! Enter 1, 2 or 3.\n"
+             << RESET;
     }
-
-    rebuildQueues();
 }
 
 // ==========================================
 // PLACE NEW ORDER
 // ==========================================
 
-void placeOrder()
-{
-    cout << "\n========== PLACE NEW ORDER ==========\n";
+void placeOrder() {
+    cout << "\n" << TITLE
+         << "========== PLACE NEW ORDER ==========\n"
+         << RESET;
 
-    Order newOrder;
+    vector<Buyer> buyers = loadBuyers();
+    vector<Product> products = loadProducts();
 
-    // Automatically find or register buyer
-    newOrder.buyerID = registerOrFindBuyer();
-
-    if (newOrder.buyerID.empty())
-    {
-        cout << "Order cancelled because buyer registration failed.\n";
+    if (buyers.empty()) {
+        cout << WARNING
+             << "No buyers found. Add buyers first.\n"
+             << RESET;
         return;
     }
 
-    // Validate Produce ID
-    while (true)
-    {
-        newOrder.produceID = readString("Enter Produce ID: ");
+    if (products.empty()) {
+        cout << WARNING
+             << "No produce records found. Add produce first.\n"
+             << RESET;
+        return;
+    }
 
-        if (validateProduceID(newOrder.produceID))
-        {
-            cout << "Produce verified successfully!\n";
+    // Display buyers in table format.
+
+    cout << "\n" << TITLE
+         << "================ AVAILABLE BUYERS ================\n"
+         << RESET;
+
+    cout << HEADER
+         << left
+         << setw(12) << "Buyer ID"
+         << setw(25) << "Buyer Name"
+         << setw(15) << "Phone"
+         << setw(20) << "Address"
+         << RESET << endl;
+
+    cout << BLUE << string(72, '-') << RESET << endl;
+
+    for (const Buyer& b : buyers) {
+        cout << CYAN
+             << left
+             << setw(12) << b.id
+             << setw(25) << b.name
+             << setw(15) << b.phone
+             << setw(20) << b.address
+             << RESET << endl;
+    }
+
+    cout << BLUE << string(72, '-') << RESET << endl;
+
+    string buyerID;
+
+    while (true) {
+        buyerID = getNonEmptyInput("\nEnter Buyer ID: ");
+
+        if (buyerExists(buyerID, buyers)) {
             break;
         }
 
-        cout << "Invalid Produce ID! Please try again.\n";
+        cout << ERROR
+             << "Invalid Buyer ID! Please enter an existing ID.\n"
+             << RESET;
     }
 
-    newOrder.quantity =
-        readPositiveInteger("Enter Quantity: ");
+    // Display products in table format.
 
-    newOrder.grade =
-        readString("Enter Grade: ");
+    cout << "\n" << TITLE
+         << "================ AVAILABLE PRODUCE ================\n"
+         << RESET;
 
-    newOrder.priority = readPriority();
+    cout << HEADER
+         << left
+         << setw(12) << "Produce ID"
+         << setw(20) << "Produce Name"
+         << setw(12) << "Grade"
+         << setw(15) << "Quantity"
+         << RESET << endl;
 
-    newOrder.orderID = generateOrderID();
-    newOrder.status = "Pending";
+    cout << BLUE << string(59, '-') << RESET << endl;
 
-    orders.push_back(newOrder);
+    for (const Product& p : products) {
+        cout << GREEN
+             << left
+             << setw(12) << p.id
+             << setw(20) << p.name
+             << setw(12) << p.grade
+             << setw(15) << p.quantityInfo
+             << RESET << endl;
+    }
 
-    rebuildQueues();
+    cout << BLUE << string(59, '-') << RESET << endl;
+
+    Product* selectedProduct = nullptr;
+    string produceID;
+
+    while (selectedProduct == nullptr) {
+        produceID = getNonEmptyInput("\nEnter Produce ID: ");
+
+        selectedProduct = findProduct(produceID, products);
+
+        if (selectedProduct == nullptr) {
+            cout << ERROR
+                 << "Invalid Produce ID! Try again.\n"
+                 << RESET;
+        }
+    }
+
+    float quantity = getPositiveQuantity();
+    int priority = getPriority();
+
+    Order o;
+
+    o.orderID = generateOrderID();
+    o.buyerID = buyerID;
+    o.produceID = selectedProduct->id;
+    o.grade = selectedProduct->grade;
+    o.quantity = quantity;
+    o.priority = priority;
+    o.status = "Pending";
+
+    orders.push_back(o);
+
     saveOrders();
 
-    cout << "\n====================================\n";
-    cout << "       ORDER PLACED SUCCESSFULLY\n";
-    cout << "====================================\n";
+    cout << "\n" << SUCCESS << BOLD
+         << "Order placed successfully!\n"
+         << RESET;
 
-    cout << "Buyer ID: " << newOrder.buyerID << endl;
-    cout << "Order ID: " << newOrder.orderID << endl;
-    cout << "Produce ID: " << newOrder.produceID << endl;
-    cout << "Quantity: " << newOrder.quantity << endl;
-    cout << "Grade: " << newOrder.grade << endl;
-
-    cout << "Priority: "
-         << (newOrder.priority == 1 ? "Urgent" : "Normal")
-         << endl;
-
-    cout << "Status: " << newOrder.status << endl;
+    cout << CYAN
+         << "Generated Order ID: " << o.orderID << endl
+         << "Buyer ID: " << o.buyerID << endl
+         << "Produce: " << selectedProduct->name << endl
+         << "Quantity: " << o.quantity << endl
+         << "Status: "
+         << getStatusColor(o.status) << o.status
+         << RESET << endl;
 }
 
 // ==========================================
 // DISPLAY ALL ORDERS
 // ==========================================
 
-void displayOrders()
-{
-    cout << "\n========== ALL BUYER ORDERS ==========\n";
+void displayOrders() {
+    cout << "\n" << TITLE
+         << "================ ALL BUYER ORDERS ================\n"
+         << RESET;
 
-    if (orders.empty())
-    {
-        cout << "No orders available.\n";
+    if (orders.empty()) {
+        cout << WARNING << "No orders available.\n" << RESET;
         return;
     }
 
-    cout << left
+    cout << HEADER
+         << left
          << setw(12) << "Order ID"
          << setw(12) << "Buyer ID"
          << setw(12) << "Produce ID"
-         << setw(10) << "Quantity"
-         << setw(12) << "Grade"
-         << setw(12) << "Priority"
-         << setw(12) << "Status" << endl;
-
-    cout << string(82, '-') << endl;
-
-    for (const Order& order : orders)
-    {
-        cout << left
-             << setw(12) << order.orderID
-             << setw(12) << order.buyerID
-             << setw(12) << order.produceID
-             << setw(10) << order.quantity
-             << setw(12) << order.grade
-             << setw(12)
-             << (order.priority == 1 ? "Urgent" : "Normal")
-             << setw(12) << order.status << endl;
-    }
-}
-
-// ==========================================
-// DISPLAY PRIORITY LIST
-// ==========================================
-
-void displayPriorityList()
-{
-    cout << "\n========== PRIORITY LIST ==========\n";
-
-    if (priorityQueue.empty())
-    {
-        cout << "No pending orders available.\n";
-        return;
-    }
-
-    auto temp = priorityQueue;
-
-    cout << left
-         << setw(12) << "Order ID"
-         << setw(12) << "Buyer ID"
-         << setw(12) << "Produce ID"
+         << setw(10) << "Grade"
          << setw(12) << "Quantity"
-         << setw(12) << "Priority" << endl;
+         << setw(10) << "Priority"
+         << setw(15) << "Status"
+         << RESET << endl;
 
-    cout << string(60, '-') << endl;
+    cout << BLUE << string(83, '-') << RESET << endl;
 
-    while (!temp.empty())
-    {
-        Order order = temp.top();
-        temp.pop();
+    for (const Order& o : orders) {
+        cout << CYAN
+             << left
+             << setw(12) << o.orderID
+             << setw(12) << o.buyerID
+             << setw(12) << o.produceID
+             << setw(10) << o.grade
+             << setw(12) << fixed << setprecision(2) << o.quantity
+             << setw(10) << o.priority
+             << RESET;
 
-        cout << left
-             << setw(12) << order.orderID
-             << setw(12) << order.buyerID
-             << setw(12) << order.produceID
-             << setw(12) << order.quantity
-             << setw(12)
-             << (order.priority == 1 ? "Urgent" : "Normal")
-             << endl;
+        cout << getStatusColor(o.status)
+             << left << setw(15) << o.status
+             << RESET << endl;
     }
+
+    cout << BLUE << string(83, '-') << RESET << endl;
 }
 
 // ==========================================
 // SEARCH ORDER
 // ==========================================
 
-void searchOrder()
-{
-    cout << "\n========== SEARCH ORDER ==========\n";
+void searchOrder() {
+    cout << "\n" << TITLE
+         << "========== SEARCH ORDER ==========\n"
+         << RESET;
 
-    string id = readString("Enter Order ID: ");
+    string id = getNonEmptyInput("Enter Order ID: ");
 
-    for (const Order& order : orders)
-    {
-        if (order.orderID == id)
-        {
-            cout << "\nOrder Found!\n";
-            cout << "Order ID: " << order.orderID << endl;
-            cout << "Buyer ID: " << order.buyerID << endl;
-            cout << "Produce ID: " << order.produceID << endl;
-            cout << "Quantity: " << order.quantity << endl;
-            cout << "Grade: " << order.grade << endl;
-            cout << "Priority: "
-                 << (order.priority == 1 ? "Urgent" : "Normal")
-                 << endl;
-            cout << "Status: " << order.status << endl;
+    for (const Order& o : orders) {
+        if (toLowerCase(o.orderID) == toLowerCase(id)) {
+
+            cout << "\n" << SUCCESS << BOLD
+                 << "              ORDER FOUND\n"
+                 << RESET;
+
+            cout << CYAN
+                 << "+------------+------------+------------+-------+----------+----------+-------------+\n"
+                 << RESET;
+
+            cout << HEADER << BOLD
+                 << left
+                 << "| " << setw(10) << "Order ID"
+                 << "| " << setw(10) << "Buyer ID"
+                 << "| " << setw(10) << "Produce ID"
+                 << "| " << setw(5) << "Grade"
+                 << "| " << setw(8) << "Quantity"
+                 << "| " << setw(8) << "Priority"
+                 << "| " << setw(11) << "Status"
+                 << "|\n"
+                 << RESET;
+
+            cout << CYAN
+                 << "+------------+------------+------------+-------+----------+----------+-------------+\n"
+                 << RESET;
+
+            cout << left
+                 << "| " << setw(10) << o.orderID
+                 << "| " << setw(10) << o.buyerID
+                 << "| " << setw(10) << o.produceID
+                 << "| " << setw(5) << o.grade
+                 << "| " << setw(8) << fixed << setprecision(2) << o.quantity
+                 << "| " << setw(8) << o.priority
+                 << "| " << getStatusColor(o.status)
+                 << setw(11) << o.status << RESET
+                 << "|\n";
+
+            cout << CYAN
+                 << "+------------+------------+------------+-------+----------+----------+-------------+\n"
+                 << RESET;
 
             return;
         }
     }
 
-    cout << "Order not found!\n";
+    cout << ERROR << "\nOrder not found!\n" << RESET;
 }
 
 // ==========================================
 // CANCEL ORDER
 // ==========================================
 
-void cancelOrder()
-{
-    cout << "\n========== CANCEL ORDER ==========\n";
+void cancelOrder() {
+    cout << "\n" << TITLE
+         << "========== CANCEL ORDER ==========\n"
+         << RESET;
 
-    string id = readString("Enter Order ID to cancel: ");
+    string id = getNonEmptyInput("Enter Order ID: ");
 
-    for (Order& order : orders)
-    {
-        if (order.orderID == id)
-        {
-            if (order.status == "Cancelled")
-            {
-                cout << "Order already cancelled.\n";
+    for (Order& o : orders) {
+        if (toLowerCase(o.orderID) == toLowerCase(id)) {
+
+            if (toLowerCase(o.status) != "pending") {
+                cout << WARNING
+                     << "Only pending orders can be cancelled.\n"
+                     << RESET;
                 return;
             }
 
-            order.status = "Cancelled";
+            o.status = "Cancelled";
 
             saveOrders();
-            rebuildQueues();
 
-            cout << "Order cancelled successfully!\n";
+            cout << SUCCESS
+                 << "Order " << o.orderID
+                 << " cancelled successfully.\n"
+                 << RESET;
+
             return;
         }
     }
 
-    cout << "Order ID not found!\n";
+    cout << ERROR << "Order not found!\n" << RESET;
+}
+
+// ==========================================
+// DISPLAY PRIORITY LIST
+// ==========================================
+
+void displayPriorityList() {
+    cout << "\n" << TITLE
+         << "================ PRIORITY LIST ================\n"
+         << RESET;
+
+    if (orders.empty()) {
+        cout << WARNING << "No orders available.\n" << RESET;
+        return;
+    }
+
+    priority_queue<
+        pair<int, int>,
+        vector<pair<int, int>>,
+        greater<pair<int, int>>
+    > pq;
+
+    for (int i = 0; i < static_cast<int>(orders.size()); i++) {
+        if (toLowerCase(orders[i].status) == "pending") {
+            pq.push({orders[i].priority, i});
+        }
+    }
+
+    if (pq.empty()) {
+        cout << SUCCESS << "No pending orders.\n" << RESET;
+        return;
+    }
+
+    cout << HEADER
+         << left
+         << setw(12) << "Order ID"
+         << setw(12) << "Buyer ID"
+         << setw(12) << "Produce ID"
+         << setw(12) << "Quantity"
+         << setw(12) << "Priority"
+         << RESET << endl;
+
+    cout << BLUE << string(60, '-') << RESET << endl;
+
+    while (!pq.empty()) {
+        int index = pq.top().second;
+        pq.pop();
+
+        const Order& o = orders[index];
+
+        string priorityText;
+
+        if (o.priority == 1)
+            priorityText = "HIGH";
+        else if (o.priority == 2)
+            priorityText = "MEDIUM";
+        else
+            priorityText = "LOW";
+
+        cout << CYAN
+             << left
+             << setw(12) << o.orderID
+             << setw(12) << o.buyerID
+             << setw(12) << o.produceID
+             << setw(12) << fixed << setprecision(2) << o.quantity
+             << RESET;
+
+        if (o.priority == 1)
+            cout << RED;
+        else if (o.priority == 2)
+            cout << YELLOW;
+        else
+            cout << GREEN;
+
+        cout << left << setw(12) << priorityText
+             << RESET << endl;
+    }
+
+    cout << BLUE << string(60, '-') << RESET << endl;
+}
+
+// ==========================================
+// PROCESS DISTRIBUTION
+// ==========================================
+
+void processDistribution() {
+    cout << "\n" << TITLE
+         << "========== DISTRIBUTION MANAGEMENT ==========\n"
+         << RESET;
+
+    vector<Lot> lots = loadLots();
+    vector<Product> products = loadProducts();
+
+    if (lots.empty()) {
+        cout << WARNING << "No lots available.\n" << RESET;
+        return;
+    }
+
+    int allocatedCount = 0;
+
+    // Process pending orders in their insertion order.
+
+    for (Order& o : orders) {
+        if (toLowerCase(o.status) != "pending") {
+            continue;
+        }
+
+        Product* product = findProduct(o.produceID, products);
+
+        if (product == nullptr) {
+            cout << ERROR
+                 << "\nCannot fulfil " << o.orderID << ".\n"
+                 << "The produce record could not be found.\n"
+                 << "This order and later orders remain pending.\n"
+                 << RESET;
+            break;
+        }
+
+        vector<int> eligibleLots;
+
+        for (int i = 0; i < static_cast<int>(lots.size()); i++) {
+
+            if (lots[i].quantity >= o.quantity &&
+                toLowerCase(lots[i].produceName) ==
+                    toLowerCase(product->name) &&
+                toLowerCase(lots[i].status) == "collected") {
+
+                eligibleLots.push_back(i);
+            }
+        }
+
+        if (eligibleLots.empty()) {
+            cout << WARNING
+                 << "\nCannot fulfil " << o.orderID << ".\n"
+                 << "No single collected lot has enough "
+                 << product->name << " stock.\n"
+                 << "This order and later orders remain pending.\n"
+                 << RESET;
+            break;
+        }
+
+        // Select the eligible lot with the shortest shelf life.
+
+        int selectedIndex = eligibleLots[0];
+
+        for (int index : eligibleLots) {
+            if (lots[index].shelfLife <
+                lots[selectedIndex].shelfLife) {
+
+                selectedIndex = index;
+            }
+        }
+
+        Lot& selectedLot = lots[selectedIndex];
+
+        // Deduct stock.
+
+        selectedLot.quantity -= o.quantity;
+
+        // Update order status.
+
+        o.status = "Allocated";
+
+        // Generate delivery record.
+
+        Delivery d;
+
+        d.deliveryID = generateDeliveryID();
+        d.orderID = o.orderID;
+        d.buyerID = o.buyerID;
+        d.produceID = o.produceID;
+        d.lotID = selectedLot.lotId;
+        d.quantity = o.quantity;
+        d.status = "Pending";
+
+        saveDelivery(d);
+
+        cout << "\n" << SUCCESS
+             << "Order allocated successfully!\n"
+             << RESET;
+
+        cout << CYAN
+             << "Order ID: " << o.orderID << endl
+             << "Delivery ID: " << d.deliveryID << endl
+             << "Lot ID: " << selectedLot.lotId << endl
+             << "Allocated Quantity: " << o.quantity << endl
+             << "Remaining Lot Stock: " << selectedLot.quantity << endl
+             << RESET;
+
+        allocatedCount++;
+    }
+
+    saveLots(lots);
+    saveOrders();
+
+    if (allocatedCount > 0) {
+        cout << SUCCESS
+             << "\nTotal orders allocated: "
+             << allocatedCount << endl
+             << RESET;
+    }
+    else {
+        cout << WARNING
+             << "\nNo orders were allocated.\n"
+             << RESET;
+    }
+}
+
+// ==========================================
+// DISPLAY ALL DELIVERIES
+// ==========================================
+
+void displayAllDeliveries(const vector<Delivery>& deliveries) {
+    cout << "\n" << TITLE
+         << "================ ALL DELIVERIES ================\n"
+         << RESET;
+
+    if (deliveries.empty()) {
+        cout << WARNING
+             << "No delivery records found.\n"
+             << RESET;
+        return;
+    }
+
+    cout << HEADER
+         << left
+         << setw(12) << "Delivery ID"
+         << setw(12) << "Order ID"
+         << setw(12) << "Buyer ID"
+         << setw(12) << "Produce ID"
+         << setw(10) << "Lot ID"
+         << setw(12) << "Quantity"
+         << setw(15) << "Status"
+         << RESET << endl;
+
+    cout << BLUE << string(85, '-') << RESET << endl;
+
+    for (const Delivery& d : deliveries) {
+        cout << CYAN
+             << left
+             << setw(12) << d.deliveryID
+             << setw(12) << d.orderID
+             << setw(12) << d.buyerID
+             << setw(12) << d.produceID
+             << setw(10) << d.lotID
+             << setw(12) << fixed << setprecision(2) << d.quantity
+             << RESET;
+
+        cout << getStatusColor(d.status)
+             << left << setw(15) << d.status
+             << RESET << endl;
+    }
+
+    cout << BLUE << string(85, '-') << RESET << endl;
+}
+
+// ==========================================
+// UPDATE DELIVERY STATUS
+// ==========================================
+
+void updateDeliveryStatus(
+    string deliveryID,
+    string oldStatus,
+    string newStatus
+) {
+    vector<Delivery> deliveries = loadDeliveries();
+
+    for (Delivery& d : deliveries) {
+
+        if (toLowerCase(d.deliveryID) ==
+            toLowerCase(deliveryID)) {
+
+            if (toLowerCase(d.status) !=
+                toLowerCase(oldStatus)) {
+
+                cout << WARNING
+                     << "\nCannot update this delivery.\n"
+                     << "Current Status: " << d.status << endl
+                     << "Required Status: " << oldStatus << endl
+                     << RESET;
+
+                return;
+            }
+
+            d.status = newStatus;
+
+            saveAllDeliveries(deliveries);
+
+            cout << SUCCESS
+                 << "\nDelivery status updated successfully!\n"
+                 << RESET;
+
+            cout << CYAN
+                 << "Delivery ID: " << d.deliveryID << endl
+                 << "Previous Status: " << oldStatus << endl
+                 << "New Status: " << newStatus << endl
+                 << RESET;
+
+            return;
+        }
+    }
+
+    cout << ERROR << "\nDelivery ID not found!\n" << RESET;
+}
+
+// ==========================================
+// DELIVERY MANAGEMENT MENU
+// ==========================================
+
+void manageDeliveries() {
+    int choice = -1;
+    string input;
+
+    do {
+        cout << "\n" << TITLE
+             << "====================================\n"
+             << "        DELIVERY MANAGEMENT\n"
+             << "====================================\n"
+             << RESET;
+
+        cout << "1. Display All Deliveries\n";
+        cout << "2. Dispatch Delivery\n";
+        cout << "3. Mark Delivery as Delivered\n";
+        cout << "0. Back to Main Menu\n";
+
+        cout << TITLE
+             << "====================================\n"
+             << RESET;
+
+        cout << "Enter your choice: ";
+        getline(cin, input);
+
+        try {
+            size_t pos;
+            choice = stoi(input, &pos);
+
+            if (pos != input.size()) {
+                throw invalid_argument("Invalid");
+            }
+        }
+        catch (...) {
+            cout << ERROR
+                 << "Invalid choice! Enter a valid menu number.\n"
+                 << RESET;
+            choice = -1;
+            continue;
+        }
+
+        switch (choice) {
+
+            case 1: {
+                vector<Delivery> deliveries = loadDeliveries();
+                displayAllDeliveries(deliveries);
+                break;
+            }
+
+            case 2: {
+                cout << "\n" << TITLE
+                     << "========== DISPATCH DELIVERY ==========\n"
+                     << RESET;
+
+                vector<Delivery> deliveries = loadDeliveries();
+
+                displayAllDeliveries(deliveries);
+
+                if (deliveries.empty()) {
+                    break;
+                }
+
+                string id = getNonEmptyInput(
+                    "\nEnter Delivery ID to dispatch: "
+                );
+
+                updateDeliveryStatus(
+                    id,
+                    "Pending",
+                    "Dispatched"
+                );
+
+                break;
+            }
+
+            case 3: {
+                cout << "\n" << TITLE
+                     << "========== COMPLETE DELIVERY ==========\n"
+                     << RESET;
+
+                vector<Delivery> deliveries = loadDeliveries();
+
+                displayAllDeliveries(deliveries);
+
+                if (deliveries.empty()) {
+                    break;
+                }
+
+                string id = getNonEmptyInput(
+                    "\nEnter Delivery ID to mark as delivered: "
+                );
+
+                updateDeliveryStatus(
+                    id,
+                    "Dispatched",
+                    "Delivered"
+                );
+
+                break;
+            }
+
+            case 0:
+                cout << SUCCESS
+                     << "Returning to main menu.\n"
+                     << RESET;
+                break;
+
+            default:
+                cout << ERROR
+                     << "Invalid choice! Try again.\n"
+                     << RESET;
+        }
+
+    } while (choice != 0);
 }
 
 // ==========================================
 // MAIN MENU
 // ==========================================
 
-void displayMenu()
-{
-    cout << "\n====================================\n";
-    cout << "       BUYER ORDER MANAGEMENT\n";
-    cout << "====================================\n";
-    cout << "1. Place New Order\n";
-    cout << "2. Display All Orders\n";
-    cout << "3. Display Priority List\n";
-    cout << "4. Search Order\n";
-    cout << "5. Cancel Order\n";
-    cout << "6. Order Reports\n";
-    cout << "0. Save and Exit\n";
-    cout << "====================================\n";
-}
-
-int main()
-{
-    createRequiredFiles();
+int main() {
     loadOrders();
 
-    int choice;
+    int choice = -1;
+    string input;
 
-    do
-    {
-        displayMenu();
+    do {
+        cout << "\n" << TITLE
+             << "====================================\n"
+             << "       BUYER ORDER MANAGEMENT\n"
+             << "====================================\n"
+             << RESET;
 
-        choice = readMenuChoice("Enter your choice: ", 0, 6);
+        cout << "1. Place New Order\n";
+        cout << "2. Display All Orders\n";
+        cout << "3. Display Priority List\n";
+        cout << "4. Search Order\n";
+        cout << "5. Cancel Order\n";
+        cout << "6. Distribution Management\n";
+        cout << "7. Order Reports\n";
+        cout << "8. Delivery Management\n";
+        cout << "0. Save and Exit\n";
 
-        switch (choice)
-        {
+        cout << TITLE
+             << "====================================\n"
+             << RESET;
+
+        cout << "Enter your choice: ";
+        getline(cin, input);
+
+        try {
+            size_t pos;
+            choice = stoi(input, &pos);
+
+            if (pos != input.size()) {
+                throw invalid_argument("Invalid");
+            }
+        }
+        catch (...) {
+            cout << ERROR
+                 << "Invalid choice! Enter a menu number.\n"
+                 << RESET;
+            choice = -1;
+            continue;
+        }
+
+        switch (choice) {
+
             case 1:
                 placeOrder();
                 break;
@@ -742,14 +1353,30 @@ int main()
                 break;
 
             case 6:
-                showOrderReports(orders);
+                processDistribution();
+                break;
+
+            case 7:
+                showOrderReports();
+                break;
+
+            case 8:
+                manageDeliveries();
                 break;
 
             case 0:
                 saveOrders();
-                cout << "Orders saved successfully.\n";
-                cout << "Exiting...\n";
+
+                cout << SUCCESS
+                     << "Data saved successfully.\n"
+                     << "Exiting Member 4 module.\n"
+                     << RESET;
                 break;
+
+            default:
+                cout << ERROR
+                     << "Invalid choice! Try again.\n"
+                     << RESET;
         }
 
     } while (choice != 0);
