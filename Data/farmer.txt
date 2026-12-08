@@ -1,11 +1,8 @@
-<<<<<<< Updated upstream
-F001|rahul sharma|7854962584|nashik
-F002|amit patil|7859642586|pune
-F003|suresh more|9658314527|satara
-F004|ramesh jadhav|7458315296|sangli
-F005|akash shinde|1425865348|ahmednagar
-=======
-1 101 farmer1 500 100
-2 102 farmer1 500 100
-3 103 farmer1 500 100
->>>>>>> Stashed changes
+10 101 potato 17.00 30.00 5 COLLECTED
+11 102 wheat 40.00 25.00 7 COLLECTED
+12 103 rice 30.00 40.00 6 COLLECTED
+13 104 tomato 25.00 20.00 3 COLLECTED
+14 105 onion 33.00 35.00 8 COLLECTED
+15 101 maize 30.00 22.00 5 COLLECTED
+16 102 potato 10.00 28.00 2 PENDING
+17 103 wheat 15.00 24.00 4 SCHEDULED

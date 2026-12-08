@@ -157,6 +157,7 @@ DoublyLinkedList::~DoublyLinkedList()
         clear();
     }
 
+
 bool Procurement::farmer_exits(string id)
 {
     ifstream file("Data/farmer.txt");
@@ -166,8 +167,9 @@ bool Procurement::farmer_exits(string id)
         printError("Cannot open farmer.txt");
         return false;
     }
-    cout << "Searching for Farmer ID: " << id << endl;
+
     string line;
+
     while (getline(file, line))
     {
         if (line.empty())
@@ -175,11 +177,10 @@ bool Procurement::farmer_exits(string id)
 
         stringstream ss(line);
 
+        int lotId;
         string fid;
 
-        getline(ss, fid, '|');
-
-        cout << "ID found in file: [" << fid << "]" << endl;
+        ss >> lotId >> fid;
 
         if (fid == id)
         {
@@ -187,9 +188,11 @@ bool Procurement::farmer_exits(string id)
             return true;
         }
     }
+
     file.close();
     return false;
 }
+
 
 void Procurement::rebuild_queue()
 {
@@ -457,66 +460,97 @@ void Procurement::collectNextLot()
 
 void Procurement::show_all_lots()
 {
-        if (all_lots.empty())
-        {
-            printTitle("ALL REGISTERED PRODUCE LOTS");
-
-            printWarning(
-                "No lots have been recorded yet."
-            );
-
-            return;
-        }
-
+    if (all_lots.empty())
+    {
         printTitle("ALL REGISTERED PRODUCE LOTS");
-
-        cout << BOLD << left
-             << setw(9)  << "LOT ID"
-             << setw(12) << "FARMER ID"
-             << setw(18) << "PRODUCE"
-             << right
-             << setw(12) << "QUANTITY"
-             << setw(13) << "PRICE (Rs.)"
-             << setw(15) << "SHELF (days)"
-             << "   "
-             << left << setw(12) << "STATUS"
-             << RESET << '\n';
-
-        printLine('-', 100);
-
-        for (int i = 0; i < all_lots.size(); i++)
-        {
-            string statusColor = CYAN;
-
-            if (all_lots[i].status == "COLLECTED")
-                statusColor = GREEN;
-
-            else if (all_lots[i].status == "PENDING")
-                statusColor = YELLOW;
-
-            else if (all_lots[i].status == "SCHEDULED")
-                statusColor = BLUE;
-
-            cout << left
-                 << setw(9) << all_lots[i].lotId
-                 << setw(12) << all_lots[i].farmerId
-                 << setw(18) << all_lots[i].produceName
-                 << right << fixed << setprecision(2)
-                 << setw(12) << all_lots[i].quantity
-                 << setw(13) << all_lots[i].price
-                 << setw(15) << all_lots[i].shelf_life
-                 << "   "
-                 << left << statusColor
-                 << setw(12) << all_lots[i].status
-                 << RESET << '\n';
-        }
-
-        printLine('-', 100);
-
-        cout << BOLD << "Total lots: "
-             << GREEN << all_lots.size()
-             << RESET << '\n';
+        printWarning("No lots have been recorded yet.");
+        return;
     }
+
+    const int width = 86;
+
+    // TOP BORDER
+    cout << CYAN << "+" << string(width, '-') << "+" << RESET << '\n';
+
+    // TABLE TITLE (CENTERED)
+    string title = "ALL REGISTERED PRODUCE LOTS";
+    int leftSpace = (width - title.length()) / 2;
+    int rightSpace = width - title.length() - leftSpace;
+
+    cout << CYAN << "|" << RESET
+         << string(leftSpace, ' ')
+         << BOLD << CYAN << title << RESET
+         << string(rightSpace, ' ')
+         << CYAN << "|" << RESET << '\n';
+
+    // HEADER BORDER
+    cout << CYAN << "+" << string(width, '-') << "+" << RESET << '\n';
+
+    // COLUMN HEADINGS
+    cout << CYAN << BOLD << "|"
+         << left
+         << setw(8)  << " LOT ID" << "|"
+         << setw(12) << " FARMER ID" << "|"
+         << setw(12) << " PRODUCE" << "|"
+         << right
+         << setw(10) << "QUANTITY" << "|"
+         << setw(12) << "PRICE (Rs.)" << "|"
+         << setw(12) << "SHELF (days)" << "|"
+         << left
+         << setw(12) << " STATUS" << "|"
+         << RESET << '\n';
+
+    // ROW SEPARATOR
+    cout << CYAN << "+" << string(width, '-') << "+" << RESET << '\n';
+
+    // DISPLAY ALL LOTS
+    for (int i = 0; i < all_lots.size(); i++)
+    {
+        cout << CYAN << "|" << RESET;
+
+        cout << left
+             << setw(8) << (" " + to_string(all_lots[i].lotId))
+             << CYAN << "|" << RESET
+
+             << setw(12) << (" " + all_lots[i].farmerId)
+             << CYAN << "|" << RESET
+
+             << setw(12) << (" " + all_lots[i].produceName)
+             << CYAN << "|" << RESET
+
+             << right << fixed << setprecision(2)
+             << setw(10) << all_lots[i].quantity
+             << CYAN << "|" << RESET
+
+             << setw(12) << all_lots[i].price
+             << CYAN << "|" << RESET
+
+             << setw(12) << all_lots[i].shelf_life
+             << CYAN << "|" << RESET;
+
+        // STATUS COLOR
+        string statusColor = CYAN;
+
+        if (all_lots[i].status == "COLLECTED")
+            statusColor = GREEN;
+        else if (all_lots[i].status == "PENDING")
+            statusColor = YELLOW;
+        else if (all_lots[i].status == "SCHEDULED")
+            statusColor = BLUE;
+
+        cout << left << statusColor
+             << setw(12) << (" " + all_lots[i].status)
+             << RESET << CYAN << "|" << RESET << '\n';
+    }
+
+    // BOTTOM BORDER
+    cout << CYAN << "+" << string(width, '-') << "+" << RESET << '\n';
+
+    // TOTAL LOTS
+    cout << BOLD << " Total lots: "
+         << GREEN << all_lots.size()
+         << RESET << '\n';
+}
 
 void Procurement::show_pickup_queue()
 {
@@ -629,13 +663,13 @@ void procurementMenu()
     {
         cout << '\n';
 
-        printLine('=', 58);
+        printLine('=', 80);
 
         cout << BOLD << CYAN
-             << "              FARM PROCUREMENT SYSTEM\n"
+             << "              Farmer Produce Procurement & Distribution Management System\n"
              << RESET;
 
-        printLine('=', 58);
+        printLine('=', 80);
 
         cout << "  " << GREEN << "[1]" << RESET
              << "  Add a new produce lot\n";
