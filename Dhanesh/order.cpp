@@ -5,11 +5,11 @@
 // FILE PATHS
 // ==========================================
 
-const string BUYER_FILE = "buyers.txt";
-const string PRODUCE_FILE = "produce.txt";
+const string BUYER_FILE = "../Data/buyers.txt";
+const string PRODUCE_FILE = "../Data/produce.txt";
 const string LOT_FILE = "../Data/lots.txt";
-const string ORDER_FILE = "orders.txt";
-const string DELIVERY_FILE = "deliveries.txt";
+const string ORDER_FILE = "../Data/orders.txt";
+const string DELIVERY_FILE = "../Data/deliveries.txt";
 
 // ==========================================
 // TERMINAL COLORS
