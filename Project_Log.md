@@ -12,27 +12,26 @@
 |-------|-----|---------------|----------------------------|------------|----------------------|
 | 11-23 | All | Planning      | Read problem statement     | Done       | Split modules        |
 | 11-23 | All | Planning      | Divided work among 4       | Done       | Create folders       |
-| 11-25 | M2  | Setup         | Created GitHub repo        | Dpne       | Add teammates        |
+| 11-25 | M2  | Setup         | Created GitHub repo        | Done       | Add teammates        |
 | 11-26 | M1  | Setup         | Cloned repo, tested build  | Done       | Plan Buyer and Farmer|
 | 11-26 | M2  | Setup         | Tested Build               | Done       | Plan Procurement     |
-| 11-26 | M3  | Setup         | Cloned repo, tested build  | done       | Plan Inventory       |
-| 11-26 | M4  | Setup         | Cloned repo, tested build  | done       | Plan Orders          |
+| 11-26 | M3  | Setup         | Cloned repo, tested build  | Done       | Plan Inventory       |
+| 11-26 | M4  | Setup         | Cloned repo, tested build  | Done       | Plan Orders          |
 |-------|-----|---------------|----------------------------|------------|----------------------|
 
 ## Work Log
 | Date  | Who | Module       | Work Done              | Status     | Next Step          |
 |-------|-----|--------------|------------------------|------------|--------------------|
 | 11-20 | M1  | Farmer,Buyer | Add/search/delete list | Done       | Save farmers.txt   |
-| 11-21 | M2  | Procurement  | Priority queue, pickup | Done       | Need Farmer lookup |
-| 11-22 | M3  | Inventory    | Hash table for stock   | Done       | Test collisions    |
-| 11-23 | M4  | Orders       | Order queue (FIFO)     | Done       | Needs checkStock() |
+| 11-21 | M2  | Procurement  | Priority queue, pickup | Working    | Need Farmer lookup |
+| 11-22 | M3  | Inventory    | Hash table for stock   | Working    | Test collisions    |
+| 11-23 | M4  | Orders       | Order queue (FIFO)     | Working    | Needs checkStock() |
 | 11-24 | All | main.cpp     | Integrated all modules | Blocked    | Fix linker error   |
 
 ## Meeting Log
 
 **26-11-2026 (all 4 present)**
 - Decided: IDs are `string`, auto-generated in each module
-- Decided: data files use `|` as the delimiter     //Ask---------
 - Action: Member 1 shares `farmer.cpp` and `buyer.cpp` by Monday
 - Action: Member 2 shares `procurment.cpp` by Monday
 - Action: Member 3 shares `Inventory.h` by Monday
