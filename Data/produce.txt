@@ -1,0 +1,6 @@
+P001|wheat|a|2kg
+P002|rice|a|20kg
+P003|tomato|b|40kg
+P004|potato|A|45kg
+P005|onion|a|70kg
+P006|Maize|b|30Kg
