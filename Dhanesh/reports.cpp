@@ -1,6 +1,4 @@
 
-#include "order.h"
-
 #include <iostream>
 #include <iomanip>
 #include <fstream>
@@ -14,6 +12,51 @@
 
 using namespace std;
 
+// Structures shared with order.cpp
+
+struct Buyer {
+    string id, name, phone, address;
+};
+
+struct Product {
+    string id, name, grade;
+};
+
+struct Lot {
+    int lotId = 0;
+    string farmerId;
+    string produceName;
+    float quantity = 0.0f;
+    float price = 0.0f;
+    int shelf_life = 0;
+    string status;
+};
+
+struct Order {
+    string orderID, buyerID, produceID, grade;
+    float quantity = 0.0f;
+    int priority = 1;
+    string status;
+};
+
+struct Delivery {
+    string deliveryID, orderID, buyerID, produceID;
+    int lotID = 0;
+    float quantity = 0.0f;
+    string status;
+};
+
+// Variables and functions defined in order.cpp
+
+extern vector<Order> orders;
+
+string toLowerCase(string value);
+
+vector<Buyer> loadBuyers();
+vector<Product> loadProducts();
+vector<Lot> loadLots();
+vector<Delivery> loadDeliveries();
+
 // Console colors
 #define RESET   "\033[0m"
 #define TITLE   "\033[1;36m"
@@ -24,6 +67,81 @@ using namespace std;
 #define SUCCESS "\033[1;32m"
 #define ERROR   "\033[1;31m"
 
+// ======================================================
+// COMMON BORDERED TABLE FUNCTION — ADDED
+// ======================================================
+
+static void printReportBoxTable(
+    const string& title,
+    const vector<string>& headers,
+    const vector<vector<string>>& rows,
+    const vector<int>& widths
+) {
+    if (headers.size() != widths.size()) return;
+
+    int totalWidth = 0;
+
+    for (int w : widths)
+        totalWidth += w + 3;
+
+    if (!widths.empty())
+        totalWidth++;
+
+    auto printBorder = [&]() {
+        cout << CYAN << "+";
+
+        for (int w : widths)
+            cout << string(w + 2, '-') << "+";
+
+        cout << RESET << '\n';
+    };
+
+    auto printRow = [&](const vector<string>& cells, bool header) {
+        cout << CYAN << "|";
+
+        for (size_t i = 0; i < widths.size(); i++) {
+            string value = (i < cells.size()) ? cells[i] : "";
+
+            if (value.length() > static_cast<size_t>(widths[i]))
+                value = value.substr(0, widths[i]);
+
+            cout << RESET << " ";
+
+            if (header)
+                cout << BOLD << CYAN;
+
+            cout << left << setw(widths[i]) << value
+                 << RESET << " " << CYAN << "|";
+        }
+
+        cout << RESET << '\n';
+    };
+
+    printBorder();
+
+    int titlePadding = max(
+        0,
+        totalWidth - 2 - static_cast<int>(title.length())
+    );
+
+    int leftPadding = titlePadding / 2;
+    int rightPadding = titlePadding - leftPadding;
+
+    cout << CYAN << "|" << RESET
+         << string(leftPadding, ' ')
+         << BOLD << CYAN << title << RESET
+         << string(rightPadding, ' ')
+         << CYAN << "|" << RESET << '\n';
+
+    printBorder();
+    printRow(headers, true);
+    printBorder();
+
+    for (const auto& row : rows)
+        printRow(row, false);
+
+    printBorder();
+}
 
 // ======================================================
 // REPORT CONFIGURATION
@@ -572,24 +690,28 @@ static void stockReport() {
 
     cout << "\nDETAILED LOT INFORMATION\n\n";
 
-    cout << left
-         << setw(10) << "Lot ID"
-         << setw(16) << "Produce"
-         << setw(14) << "Remaining"
-         << setw(12) << "Shelf Life"
-         << setw(15) << "Status" << '\n';
-
-    reportLine();
+    vector<vector<string>> lotRows;
 
     for (const Lot& l : lots) {
-        cout << left
-             << setw(10) << l.lotId
-             << setw(16) << l.produceName
-             << setw(14) << fixed << setprecision(2)
-             << (to_string(l.quantity) + " kg")
-             << setw(12) << l.shelf_life
-             << setw(15) << l.status << '\n';
+        ostringstream quantity;
+        quantity << fixed << setprecision(2)
+                 << l.quantity << " kg";
+
+        lotRows.push_back({
+            to_string(l.lotId),
+            l.produceName,
+            quantity.str(),
+            to_string(l.shelf_life),
+            l.status
+        });
     }
+
+    printReportBoxTable(
+        "DETAILED LOT INFORMATION",
+        {"Lot ID", "Produce", "Remaining", "Shelf Life", "Status"},
+        lotRows,
+        {10, 16, 14, 12, 15}
+    );
 }
 
 // ======================================================
@@ -639,26 +761,30 @@ static void produceDemandReport() {
 
     cout << "\nDEMAND DETAILS\n\n";
 
-    cout << left
-         << setw(14) << "Produce ID"
-         << setw(17) << "Produce"
-         << setw(12) << "Orders"
-         << setw(15) << "Demand (kg)"
-         << setw(14) << "Fulfilled"
-         << setw(12) << "Pending" << '\n';
-
-    reportLine();
+    vector<vector<string>> demandRows;
 
     for (const ProduceReport& r : report) {
-        cout << left
-             << setw(14) << r.produceID
-             << setw(17) << r.produceName
-             << setw(12) << r.orderCount
-             << setw(15) << fixed << setprecision(2)
-             << r.requestedQuantity
-             << setw(14) << r.allocatedCount
-             << setw(12) << r.pendingCount << '\n';
+        ostringstream demand;
+        demand << fixed << setprecision(2)
+               << r.requestedQuantity;
+
+        demandRows.push_back({
+            r.produceID,
+            r.produceName,
+            to_string(r.orderCount),
+            demand.str(),
+            to_string(r.allocatedCount),
+            to_string(r.pendingCount)
+        });
     }
+
+    printReportBoxTable(
+        "PRODUCE DEMAND DETAILS",
+        {"Produce ID", "Produce", "Orders",
+         "Demand (kg)", "Fulfilled", "Pending"},
+        demandRows,
+        {14, 17, 12, 15, 14, 12}
+    );
 
     reportLine();
 
@@ -692,16 +818,7 @@ static void buyerFulfilmentReport() {
         return;
     }
 
-    cout << left
-         << setw(12) << "Buyer ID"
-         << setw(20) << "Buyer Name"
-         << setw(10) << "Orders"
-         << setw(10) << "Pending"
-         << setw(12) << "Allocated"
-         << setw(14) << "Requested"
-         << setw(14) << "Fulfilled" << '\n';
-
-    reportLine();
+    vector<vector<string>> buyerRows;
 
     float totalRequested = 0;
     float totalFulfilled = 0;
@@ -720,16 +837,32 @@ static void buyerFulfilmentReport() {
             mostActiveIndex = i;
         }
 
-        cout << left
-             << setw(12) << b.buyerID
-             << setw(20) << b.buyerName
-             << setw(10) << b.totalOrders
-             << setw(10) << b.pendingOrders
-             << setw(12) << b.allocatedOrders
-             << setw(14) << fixed << setprecision(2)
-             << b.requestedQuantity
-             << setw(14) << b.fulfilledQuantity << '\n';
+        ostringstream requested, fulfilled;
+
+        requested << fixed << setprecision(2)
+                  << b.requestedQuantity;
+
+        fulfilled << fixed << setprecision(2)
+                  << b.fulfilledQuantity;
+
+        buyerRows.push_back({
+            b.buyerID,
+            b.buyerName,
+            to_string(b.totalOrders),
+            to_string(b.pendingOrders),
+            to_string(b.allocatedOrders),
+            requested.str(),
+            fulfilled.str()
+        });
     }
+
+    printReportBoxTable(
+        "BUYER FULFILMENT DETAILS",
+        {"Buyer ID", "Buyer Name", "Orders", "Pending",
+         "Allocated", "Requested", "Fulfilled"},
+        buyerRows,
+        {12, 20, 10, 10, 12, 14, 14}
+    );
 
     reportLine();
 
@@ -814,26 +947,30 @@ static void deliveryPerformanceReport() {
 
     cout << "\nDELIVERY RECORDS\n\n";
 
-    cout << left
-         << setw(13) << "Delivery ID"
-         << setw(13) << "Order ID"
-         << setw(13) << "Buyer ID"
-         << setw(13) << "Produce ID"
-         << setw(12) << "Quantity"
-         << setw(15) << "Status" << '\n';
-
-    reportLine();
+    vector<vector<string>> deliveryRows;
 
     for (const Delivery& d : deliveries) {
-        cout << left
-             << setw(13) << d.deliveryID
-             << setw(13) << d.orderID
-             << setw(13) << d.buyerID
-             << setw(13) << d.produceID
-             << setw(12) << fixed << setprecision(2)
-             << d.quantity
-             << setw(15) << d.status << '\n';
+        ostringstream quantity;
+        quantity << fixed << setprecision(2)
+                 << d.quantity << " kg";
+
+        deliveryRows.push_back({
+            d.deliveryID,
+            d.orderID,
+            d.buyerID,
+            d.produceID,
+            quantity.str(),
+            d.status
+        });
     }
+
+    printReportBoxTable(
+        "DELIVERY RECORDS",
+        {"Delivery ID", "Order ID", "Buyer ID",
+         "Produce ID", "Quantity", "Status"},
+        deliveryRows,
+        {13, 13, 13, 13, 14, 15}
+    );
 }
 
 // ======================================================
