@@ -1,20 +1,230 @@
 
-#include "master_records.h"
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <iomanip>
 
-// Input validation for required fields
-string getProduceField(string message) {
+using namespace std;
+
+// ================= COLORS =================
+
+namespace Color {
+    const string RESET = "\033[0m";
+    const string RED = "\033[31m";
+    const string GREEN = "\033[32m";
+    const string YELLOW = "\033[33m";
+    const string BLUE = "\033[34m";
+    const string MAGENTA = "\033[35m";
+    const string CYAN = "\033[36m";
+    const string WHITE = "\033[37m";
+    const string BOLD = "\033[1m";
+}
+
+// ================= PRODUCT STRUCTURE =================
+
+struct Product {
+    string id, name, grade;
+};
+
+ostream& operator<<(ostream& out, const Product& p) {
+    return out << p.id << "|" << p.name << "|" << p.grade;
+}
+
+istream& operator>>(istream& in, Product& p) {
+    if (!getline(in, p.id, '|') ||
+        !getline(in, p.name, '|') ||
+        !getline(in, p.grade)) {
+        in.setstate(ios::failbit);
+    }
+    return in;
+}
+
+// ================= LINKED LIST =================
+
+template <class T>
+class LinkedList {
+private:
+    struct Node {
+        T data;
+        Node* next;
+
+        Node(const T& value) : data(value), next(nullptr) {}
+    };
+
+    Node* head;
+    int total;
+
+public:
+    LinkedList() : head(nullptr), total(0) {}
+
+    ~LinkedList() {
+        clear();
+    }
+
+    void clear() {
+        while (head != nullptr) {
+            Node* temp = head;
+            head = head->next;
+            delete temp;
+        }
+        total = 0;
+    }
+
+    int count() const {
+        return total;
+    }
+
+    bool exists(const string& id) const {
+        Node* current = head;
+
+        while (current != nullptr) {
+            if (current->data.id == id)
+                return true;
+
+            current = current->next;
+        }
+
+        return false;
+    }
+
+    bool add(const T& value) {
+        if (exists(value.id))
+            return false;
+
+        Node* newNode = new Node(value);
+
+        if (head == nullptr) {
+            head = newNode;
+        }
+        else {
+            Node* current = head;
+
+            while (current->next != nullptr)
+                current = current->next;
+
+            current->next = newNode;
+        }
+
+        total++;
+        return true;
+    }
+
+    T* search(const string& id) {
+        Node* current = head;
+
+        while (current != nullptr) {
+            if (current->data.id == id)
+                return &current->data;
+
+            current = current->next;
+        }
+
+        return nullptr;
+    }
+
+    bool update(const string& id, const T& updatedValue) {
+        T* found = search(id);
+
+        if (found == nullptr)
+            return false;
+
+        *found = updatedValue;
+        return true;
+    }
+
+    bool remove(const string& id) {
+        Node* current = head;
+        Node* previous = nullptr;
+
+        while (current != nullptr) {
+            if (current->data.id == id) {
+                if (previous == nullptr)
+                    head = current->next;
+                else
+                    previous->next = current->next;
+
+                delete current;
+                total--;
+                return true;
+            }
+
+            previous = current;
+            current = current->next;
+        }
+
+        return false;
+    }
+
+    template <typename Function>
+    void forEach(Function function) const {
+        Node* current = head;
+
+        while (current != nullptr) {
+            function(current->data);
+            current = current->next;
+        }
+    }
+
+    void save(const string& filename) const {
+        ofstream file(filename);
+
+        if (!file.is_open()) {
+            cout << Color::RED
+                 << "Error: Cannot save " << filename
+                 << Color::RESET << endl;
+            return;
+        }
+
+        Node* current = head;
+
+        while (current != nullptr) {
+            file << current->data << '\n';
+            current = current->next;
+        }
+    }
+
+    void load(const string& filename) {
+        ifstream file(filename);
+
+        if (!file.is_open())
+            return;
+
+        clear();
+
+        string line;
+
+        while (getline(file, line)) {
+            if (line.empty())
+                continue;
+
+            stringstream ss(line);
+            T value;
+
+            if (ss >> value)
+                add(value);
+        }
+    }
+};
+
+// ================= PRODUCT FUNCTIONS =================
+
+string getProductField(string message) {
     string value;
 
     while (true) {
-        cout << message;
+        cout << Color::CYAN << message << Color::RESET;
         getline(cin, value);
 
         if (value.empty()) {
-            cout << "Field cannot be empty. Enter again!\n";
+            cout << Color::RED
+                 << "This field cannot be empty.\n"
+                 << Color::RESET;
         }
         else if (value.find('|') != string::npos) {
-            cout << "Character | is not allowed. Enter again!\n";
+            cout << Color::RED
+                 << "The | symbol is not allowed.\n"
+                 << Color::RESET;
         }
         else {
             return value;
@@ -22,166 +232,191 @@ string getProduceField(string message) {
     }
 }
 
-// Automatic Produce ID generation
-string generateProduceID(const LinkedList<Produce>& products) {
-    int number = 1;
-    string id;
+string generateProductID(const LinkedList<Product>& products) {
+    int maxID = 0;
 
-    do {
-        stringstream ss;
-        ss << "P" << setw(3) << setfill('0') << number;
-        id = ss.str();
-        number++;
-    } while (products.exists(id));
-
-    return id;
-}
-
-// Display Produce in table format
-void displayProduces(const LinkedList<Produce>& products) {
-    cout << "\n";
-    cout << "==============================================================\n";
-    cout << "                     PRODUCE CATALOGUE\n";
-    cout << "==============================================================\n";
-
-    cout << left
-         << setw(12) << "PRODUCE ID"
-         << setw(22) << "CROP NAME"
-         << setw(15) << "GRADE"
-         << setw(15) << "UNIT" << "\n";
-
-    cout << "--------------------------------------------------------------\n";
-
-    bool found = false;
-
-    products.forEach([&found](const Produce& p) {
-        found = true;
-
-        cout << left
-             << setw(12) << p.id
-             << setw(22) << p.crop
-             << setw(15) << p.grade
-             << setw(15) << p.unit << "\n";
+    products.forEach([&](const Product& p) {
+        if (p.id.length() > 1 && p.id[0] == 'P') {
+            try {
+                int number = stoi(p.id.substr(1));
+                if (number > maxID)
+                    maxID = number;
+            }
+            catch (...) {}
+        }
     });
 
-    if (!found)
-        cout << "No produce records found.\n";
+    string number = to_string(++maxID);
 
-    cout << "==============================================================\n";
+    while (number.length() < 3)
+        number = "0" + number;
+
+    return "P" + number;
 }
 
-void produceMenu() {
-    static LinkedList<Produce> products;
-    static bool initialized = false;
 
-    if (!initialized) {
-        products.load("produce.txt");
-        initialized = true;
+void displayProducts(const LinkedList<Product>& products) {
+    if (products.count() == 0) {
+        cout << Color::YELLOW
+             << "\nNo product records found.\n"
+             << Color::RESET;
+        return;
     }
 
-    int choice = -1;
+    const string line =
+        "+------------+--------------------------+------------------+";
 
-    do {
-        cout << "\n========== PRODUCE MANAGEMENT ==========\n";
-        cout << "1. Add Produce\n";
-        cout << "2. Display Produce\n";
-        cout << "3. Search Produce\n";
-        cout << "4. Update Produce\n";
-        cout << "5. Delete Produce\n";
-        cout << "0. Back to Main Menu\n";
+    cout << Color::GREEN << Color::BOLD;
+    cout << "\n" << line << '\n';
+    cout << "|                    ALL REGISTERED PRODUCTS                     |\n";
+    cout << line << '\n';
+    cout << Color::CYAN;
 
-        // Menu input validation
-        while (true) {
-            string input;
+    cout << left
+         << "| " << setw(11) << "PRODUCT ID"
+         << "| " << setw(25) << "PRODUCT NAME"
+         << "| " << setw(17) << "GRADE" << "|\n";
 
-            cout << "Enter choice: ";
-            getline(cin, input);
+    cout << Color::GREEN << line << '\n'
+         << Color::RESET;
 
-            stringstream ss(input);
-            char extra;
+    products.forEach([](const Product& p) {
+        cout << Color::WHITE
+             << "| " << left << setw(11) << p.id
+             << "| " << setw(25) << p.name
+             << "| " << setw(17) << p.grade << "|\n"
+             << Color::RESET;
+    });
 
-            if ((ss >> choice) && !(ss >> extra) &&
-                choice >= 0 && choice <= 5) {
-                break;
-            }
+    cout << Color::GREEN << line << '\n'
+         << Color::RESET;
+}
 
-            cout << "Invalid choice! Enter a number from 0 to 5.\n";
-        }
 
-        Produce p;
-        string id;
+// ================= PRODUCT MENU =================
 
-        switch (choice) {
+void productMenu() {
+    static LinkedList<Product> products;
+    static bool loaded = false;
 
-        // ADD PRODUCE
-        case 1:
-            p.id = generateProduceID(products);
+    if (!loaded) {
+        products.load("../Data/produce.txt");
+        loaded = true;
+    }
 
-            cout << "\nGenerated Produce ID: " << p.id << "\n";
+    string choice;
 
-            p.crop = getProduceField("Enter Crop Name: ");
-            p.grade = getProduceField("Enter Grade: ");
-            p.unit = getProduceField("Enter Unit: ");
+    while (true) {
+        cout << Color::BLUE << Color::BOLD;
+        cout << "\n========== PRODUCT MANAGEMENT ==========\n";
+        cout << Color::RESET;
 
-            products.add(p);
-            products.save("produce.txt");
+        cout << "1. Add Product\n";
+        cout << "2. Display Products\n";
+        cout << "3. Search Product\n";
+        cout << "4. Update Product\n";
+        cout << "5. Delete Product\n";
+        cout << "6. Back to Main Menu\n";
 
-            cout << "\nProduce added successfully!\n";
-            break;
+        cout << Color::CYAN << "Enter your choice: " << Color::RESET;
+        getline(cin, choice);
 
-        // DISPLAY PRODUCE
-        case 2:
-            displayProduces(products);
-            break;
+        if (choice == "1") {
+            Product p;
 
-        // SEARCH PRODUCE
-        case 3:
-            id = getProduceField("Enter Produce ID to search: ");
+            p.id = generateProductID(products);
 
-            if (!products.search(id))
-                cout << "Produce not found!\n";
-            break;
+            cout << Color::GREEN
+                 << "\nGenerated Product ID: " << p.id << '\n'
+                 << Color::RESET;
 
-        // UPDATE PRODUCE
-        case 4:
-            id = getProduceField("Enter Produce ID to update: ");
+            p.name = getProductField("Enter product name: ");
+            p.grade = getProductField("Enter product grade: ");
 
-            if (!products.exists(id)) {
-                cout << "Produce not found!\n";
-                break;
-            }
+            if (products.add(p)) {
+                products.save("../Data/produce.txt");
 
-            p.id = id;
-
-            cout << "\nEnter Updated Details:\n";
-
-            p.crop = getProduceField("Enter New Crop Name: ");
-            p.grade = getProduceField("Enter New Grade: ");
-            p.unit = getProduceField("Enter New Unit: ");
-
-            products.update(id, p);
-            products.save("produce.txt");
-
-            cout << "\nProduce updated successfully!\n";
-            break;
-
-        // DELETE PRODUCE
-        case 5:
-            id = getProduceField("Enter Produce ID to delete: ");
-
-            if (products.remove(id)) {
-                products.save("produce.txt");
-                cout << "Produce deleted successfully!\n";
+                cout << Color::GREEN
+                     << "\nProduct added and saved successfully!\n"
+                     << Color::RESET;
             }
             else {
-                cout << "Produce not found!\n";
+                cout << Color::RED
+                     << "\nProduct ID already exists.\n"
+                     << Color::RESET;
             }
-            break;
+        }
 
-        case 0:
-            cout << "Returning to main menu...\n";
+        else if (choice == "2") {
+            displayProducts(products);
+        }
+
+        else if (choice == "3") {
+            string id = getProductField("Enter Product ID to search: ");
+            Product* found = products.search(id);
+
+            if (found != nullptr) {
+                cout << Color::GREEN << "\nProduct Found\n"
+                     << Color::RESET;
+                cout << "Product ID   : " << found->id << '\n';
+                cout << "Product Name : " << found->name << '\n';
+                cout << "Grade        : " << found->grade << '\n';
+            }
+            else {
+                cout << Color::RED << "\nProduct not found.\n"
+                     << Color::RESET;
+            }
+        }
+
+        else if (choice == "4") {
+            string id = getProductField("Enter Product ID to update: ");
+            Product* found = products.search(id);
+
+            if (found == nullptr) {
+                cout << Color::RED << "\nProduct not found.\n"
+                     << Color::RESET;
+                continue;
+            }
+
+            Product updated;
+            updated.id = id;
+
+            updated.name = getProductField("Enter new product name: ");
+            updated.grade = getProductField("Enter new product grade: ");
+
+            products.update(id, updated);
+            products.save("../Data/produce.txt");
+
+            cout << Color::GREEN
+                 << "\nProduct updated successfully!\n"
+                 << Color::RESET;
+        }
+
+        else if (choice == "5") {
+            string id = getProductField("Enter Product ID to delete: ");
+
+            if (products.remove(id)) {
+                products.save("../Data/produce.txt");
+
+                cout << Color::GREEN
+                     << "\nProduct deleted successfully!\n"
+                     << Color::RESET;
+            }
+            else {
+                cout << Color::RED
+                     << "\nProduct not found.\n"
+                     << Color::RESET;
+            }
+        }
+
+        else if (choice == "6") {
             break;
         }
 
-    } while (choice != 0);
+        else {
+            cout << Color::RED
+                 << "\nInvalid choice. Try again.\n"
+                 << Color::RESET;
+        }
+    }
 }
