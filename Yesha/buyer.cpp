@@ -1,21 +1,232 @@
 
-#include "master_records.h"
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <iomanip>
 #include <cctype>
 
-// Validate required fields
+using namespace std;
+
+// ================= COLORS =================
+
+namespace Color {
+    const string RESET = "\033[0m";
+    const string RED = "\033[31m";
+    const string GREEN = "\033[32m";
+    const string YELLOW = "\033[33m";
+    const string BLUE = "\033[34m";
+    const string MAGENTA = "\033[35m";
+    const string CYAN = "\033[36m";
+    const string WHITE = "\033[37m";
+    const string BOLD = "\033[1m";
+}
+
+// ================= BUYER STRUCTURE =================
+
+struct Buyer {
+    string id, name, phone, address;
+};
+
+ostream& operator<<(ostream& out, const Buyer& b) {
+    return out << b.id << "|" << b.name << "|"
+               << b.phone << "|" << b.address;
+}
+
+istream& operator>>(istream& in, Buyer& b) {
+    if (!getline(in, b.id, '|') ||
+        !getline(in, b.name, '|') ||
+        !getline(in, b.phone, '|') ||
+        !getline(in, b.address)) {
+        in.setstate(ios::failbit);
+    }
+    return in;
+}
+
+// ================= LINKED LIST =================
+
+template <class T>
+class LinkedList {
+private:
+    struct Node {
+        T data;
+        Node* next;
+
+        Node(const T& value) : data(value), next(nullptr) {}
+    };
+
+    Node* head;
+    int total;
+
+public:
+    LinkedList() : head(nullptr), total(0) {}
+
+    ~LinkedList() {
+        clear();
+    }
+
+    void clear() {
+        while (head != nullptr) {
+            Node* temp = head;
+            head = head->next;
+            delete temp;
+        }
+        total = 0;
+    }
+
+    int count() const {
+        return total;
+    }
+
+    bool exists(const string& id) const {
+        Node* current = head;
+
+        while (current != nullptr) {
+            if (current->data.id == id)
+                return true;
+
+            current = current->next;
+        }
+
+        return false;
+    }
+
+    bool add(const T& value) {
+        if (exists(value.id))
+            return false;
+
+        Node* newNode = new Node(value);
+
+        if (head == nullptr) {
+            head = newNode;
+        } else {
+            Node* current = head;
+
+            while (current->next != nullptr)
+                current = current->next;
+
+            current->next = newNode;
+        }
+
+        total++;
+        return true;
+    }
+
+    T* search(const string& id) {
+        Node* current = head;
+
+        while (current != nullptr) {
+            if (current->data.id == id)
+                return &current->data;
+
+            current = current->next;
+        }
+
+        return nullptr;
+    }
+
+    bool update(const string& id, const T& updatedValue) {
+        T* found = search(id);
+
+        if (found == nullptr)
+            return false;
+
+        *found = updatedValue;
+        return true;
+    }
+
+    bool remove(const string& id) {
+        Node* current = head;
+        Node* previous = nullptr;
+
+        while (current != nullptr) {
+            if (current->data.id == id) {
+                if (previous == nullptr)
+                    head = current->next;
+                else
+                    previous->next = current->next;
+
+                delete current;
+                total--;
+                return true;
+            }
+
+            previous = current;
+            current = current->next;
+        }
+
+        return false;
+    }
+
+    template <typename Function>
+    void forEach(Function function) const {
+        Node* current = head;
+
+        while (current != nullptr) {
+            function(current->data);
+            current = current->next;
+        }
+    }
+
+    void save(const string& filename) const {
+        ofstream file(filename);
+
+        if (!file.is_open()) {
+            cout << Color::RED
+                 << "Error: Cannot save " << filename
+                 << Color::RESET << endl;
+            return;
+        }
+
+        Node* current = head;
+
+        while (current != nullptr) {
+            file << current->data << '\n';
+            current = current->next;
+        }
+    }
+
+    void load(const string& filename) {
+        ifstream file(filename);
+
+        if (!file.is_open())
+            return;
+
+        clear();
+
+        string line;
+
+        while (getline(file, line)) {
+            if (line.empty())
+                continue;
+
+            stringstream ss(line);
+            T value;
+
+            if (ss >> value)
+                add(value);
+        }
+    }
+};
+
+// ================= BUYER FUNCTIONS =================
+
 string getBuyerField(string message) {
     string value;
 
     while (true) {
-        cout << message;
+        cout << Color::CYAN << message << Color::RESET;
         getline(cin, value);
 
         if (value.empty()) {
-            cout << "Field cannot be empty! Try again.\n";
+            cout << Color::RED
+                 << "This field cannot be empty.\n"
+                 << Color::RESET;
         }
         else if (value.find('|') != string::npos) {
-            cout << "Character | is not allowed! Try again.\n";
+            cout << Color::RED
+                 << "The | symbol is not allowed.\n"
+                 << Color::RESET;
         }
         else {
             return value;
@@ -23,12 +234,14 @@ string getBuyerField(string message) {
     }
 }
 
-// Validate phone number
 string getBuyerPhone() {
     string phone;
 
     while (true) {
-        cout << "Enter Phone Number: ";
+        cout << Color::CYAN
+             << "Enter 10-digit phone number: "
+             << Color::RESET;
+
         getline(cin, phone);
 
         bool valid = phone.length() == 10;
@@ -43,169 +256,200 @@ string getBuyerPhone() {
         if (valid)
             return phone;
 
-        cout << "Invalid phone! Enter exactly 10 digits.\n";
+        cout << Color::RED
+             << "Invalid phone number. Enter exactly 10 digits.\n"
+             << Color::RESET;
     }
 }
 
-// Generate Buyer ID automatically
 string generateBuyerID(const LinkedList<Buyer>& buyers) {
-    int number = 1;
-    string id;
+    int maxID = 0;
 
-    do {
-        stringstream ss;
-        ss << "B" << setw(3) << setfill('0') << number;
-        id = ss.str();
-        number++;
-    } while (buyers.exists(id));
-
-    return id;
-}
-
-// Display Buyer records
-void displayBuyers(const LinkedList<Buyer>& buyers) {
-    cout << "\n";
-    cout << "================================================================\n";
-    cout << "                       BUYER RECORDS\n";
-    cout << "================================================================\n";
-
-    cout << left
-         << setw(10) << "ID"
-         << setw(20) << "NAME"
-         << setw(16) << "PHONE"
-         << setw(18) << "ADDRESS" << "\n";
-
-    cout << "----------------------------------------------------------------\n";
-
-    bool found = false;
-
-    buyers.forEach([&found](const Buyer& b) {
-        found = true;
-
-        cout << left
-             << setw(10) << b.id
-             << setw(20) << b.name
-             << setw(16) << b.phone
-             << setw(18) << b.address << "\n";
+    buyers.forEach([&](const Buyer& b) {
+        if (b.id.length() > 1 && b.id[0] == 'B') {
+            try {
+                int number = stoi(b.id.substr(1));
+                if (number > maxID)
+                    maxID = number;
+            }
+            catch (...) {}
+        }
     });
 
-    if (!found)
-        cout << "No buyer records found.\n";
+    string number = to_string(++maxID);
 
-    cout << "================================================================\n";
+    while (number.length() < 3)
+        number = "0" + number;
+
+    return "B" + number;
 }
+
+
+void displayBuyers(const LinkedList<Buyer>& buyers) {
+    if (buyers.count() == 0) {
+        cout << Color::YELLOW
+             << "\nNo buyer records found.\n"
+             << Color::RESET;
+        return;
+    }
+
+    const string line =
+        "+----------+----------------------+---------------+-------------------------+";
+
+    cout << Color::GREEN << Color::BOLD;
+    cout << "\n" << line << '\n';
+    cout << "|                         ALL REGISTERED BUYERS                          |\n";
+    cout << line << '\n';
+    cout << Color::CYAN;
+
+    cout << left
+         << "| " << setw(9) << "BUYER ID"
+         << "| " << setw(21) << "NAME"
+         << "| " << setw(14) << "PHONE"
+         << "| " << setw(24) << "ADDRESS" << "|\n";
+
+    cout << Color::GREEN << line << '\n';
+    cout << Color::RESET;
+
+    buyers.forEach([](const Buyer& b) {
+        cout << Color::WHITE
+             << "| " << left << setw(9) << b.id
+             << "| " << setw(21) << b.name
+             << "| " << setw(14) << b.phone
+             << "| " << setw(24) << b.address << "|\n"
+             << Color::RESET;
+    });
+
+    cout << Color::GREEN << line << '\n'
+         << Color::RESET;
+}
+
+
+// ================= BUYER MENU =================
 
 void buyerMenu() {
     static LinkedList<Buyer> buyers;
-    static bool initialized = false;
+    static bool loaded = false;
 
-    if (!initialized) {
-        buyers.load("buyers.txt");
-        initialized = true;
+    if (!loaded) {
+        buyers.load("../Data/buyer.txt");
+        loaded = true;
     }
 
-    int choice = -1;
+    string choice;
 
-    do {
+    while (true) {
+        cout << Color::BLUE << Color::BOLD;
         cout << "\n========== BUYER MANAGEMENT ==========\n";
+        cout << Color::RESET;
+
         cout << "1. Add Buyer\n";
         cout << "2. Display Buyers\n";
         cout << "3. Search Buyer\n";
         cout << "4. Update Buyer\n";
         cout << "5. Delete Buyer\n";
-        cout << "0. Back to Main Menu\n";
+        cout << "6. Back to Main Menu\n";
 
-        // Menu validation
-        while (true) {
-            string input;
-            cout << "Enter choice: ";
-            getline(cin, input);
+        cout << Color::CYAN << "Enter your choice: " << Color::RESET;
+        getline(cin, choice);
 
-            stringstream ss(input);
-            char extra;
+        if (choice == "1") {
+            Buyer b;
 
-            if ((ss >> choice) && !(ss >> extra) &&
-                choice >= 0 && choice <= 5) {
-                break;
-            }
-
-            cout << "Invalid choice! Enter 0 to 5.\n";
-        }
-
-        Buyer b;
-        string id;
-
-        switch (choice) {
-
-        // ADD BUYER
-        case 1:
             b.id = generateBuyerID(buyers);
 
-            cout << "\nGenerated Buyer ID: " << b.id << "\n";
+            cout << Color::GREEN
+                 << "\nGenerated Buyer ID: " << b.id << '\n'
+                 << Color::RESET;
 
-            b.name = getBuyerField("Enter Buyer Name: ");
+            b.name = getBuyerField("Enter buyer name: ");
             b.phone = getBuyerPhone();
-            b.address = getBuyerField("Enter Address: ");
+            b.address = getBuyerField("Enter buyer address: ");
 
-            buyers.add(b);
-            buyers.save("buyers.txt");
+            if (buyers.add(b)) {
+                buyers.save("../Data/buyer.txt");
 
-            cout << "Buyer added successfully!\n";
-            break;
-
-        // DISPLAY BUYERS
-        case 2:
-            displayBuyers(buyers);
-            break;
-
-        // SEARCH BUYER
-        case 3:
-            id = getBuyerField("Enter Buyer ID to search: ");
-
-            if (!buyers.search(id))
-                cout << "Buyer not found!\n";
-            break;
-
-        // UPDATE BUYER
-        case 4:
-            id = getBuyerField("Enter Buyer ID to update: ");
-
-            if (!buyers.exists(id)) {
-                cout << "Buyer not found!\n";
-                break;
-            }
-
-            b.id = id;
-
-            cout << "\nEnter Updated Details:\n";
-
-            b.name = getBuyerField("Enter New Name: ");
-            b.phone = getBuyerPhone();
-            b.address = getBuyerField("Enter New Address: ");
-
-            buyers.update(id, b);
-            buyers.save("buyers.txt");
-
-            cout << "Buyer updated successfully!\n";
-            break;
-
-        // DELETE BUYER
-        case 5:
-            id = getBuyerField("Enter Buyer ID to delete: ");
-
-            if (buyers.remove(id)) {
-                buyers.save("buyers.txt");
-                cout << "Buyer deleted successfully!\n";
+                cout << Color::GREEN
+                     << "\nBuyer added and saved successfully!\n"
+                     << Color::RESET;
             }
             else {
-                cout << "Buyer not found!\n";
+                cout << Color::RED
+                     << "\nBuyer ID already exists.\n"
+                     << Color::RESET;
             }
-            break;
+        }
 
-        case 0:
-            cout << "Returning to main menu...\n";
+        else if (choice == "2") {
+            displayBuyers(buyers);
+        }
+
+        else if (choice == "3") {
+            string id = getBuyerField("Enter Buyer ID to search: ");
+            Buyer* found = buyers.search(id);
+
+            if (found != nullptr) {
+                cout << Color::GREEN << "\nBuyer Found\n"
+                     << Color::RESET;
+                cout << "Buyer ID : " << found->id << '\n';
+                cout << "Name     : " << found->name << '\n';
+                cout << "Phone    : " << found->phone << '\n';
+                cout << "Address  : " << found->address << '\n';
+            }
+            else {
+                cout << Color::RED << "\nBuyer not found.\n"
+                     << Color::RESET;
+            }
+        }
+
+        else if (choice == "4") {
+            string id = getBuyerField("Enter Buyer ID to update: ");
+            Buyer* found = buyers.search(id);
+
+            if (found == nullptr) {
+                cout << Color::RED << "\nBuyer not found.\n"
+                     << Color::RESET;
+                continue;
+            }
+
+            Buyer updated;
+            updated.id = id;
+            updated.name = getBuyerField("Enter new name: ");
+            updated.phone = getBuyerPhone();
+            updated.address = getBuyerField("Enter new address: ");
+
+            buyers.update(id, updated);
+            buyers.save("../Data/buyer.txt");
+
+            cout << Color::GREEN
+                 << "\nBuyer updated successfully!\n"
+                 << Color::RESET;
+        }
+
+        else if (choice == "5") {
+            string id = getBuyerField("Enter Buyer ID to delete: ");
+
+            if (buyers.remove(id)) {
+                buyers.save("../Data/buyer.txt");
+
+                cout << Color::GREEN
+                     << "\nBuyer deleted successfully!\n"
+                     << Color::RESET;
+            }
+            else {
+                cout << Color::RED << "\nBuyer not found.\n"
+                     << Color::RESET;
+            }
+        }
+
+        else if (choice == "6") {
             break;
         }
 
-    } while (choice != 0);
+        else {
+            cout << Color::RED
+                 << "\nInvalid choice. Try again.\n"
+                 << Color::RESET;
+        }
+    }
 }
