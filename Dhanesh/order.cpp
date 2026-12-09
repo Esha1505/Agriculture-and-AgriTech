@@ -1,6 +1,63 @@
 
-#include "order.h"
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <iomanip>
 #include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <limits>
+
+using namespace std;
+
+// ==========================================
+// STRUCTURES — previously in order.h
+// ==========================================
+
+struct Buyer {
+    string id;
+    string name;
+    string phone;
+    string address;
+};
+
+struct Product {
+    string id;
+    string name;
+    string grade;
+};
+
+struct Lot {
+    int lotId = 0;
+    string farmerId;
+    string produceName;
+    float quantity = 0.0f;
+    float price = 0.0f;
+    int shelf_life = 0;
+    string status;
+};
+
+struct Order {
+    string orderID;
+    string buyerID;
+    string produceID;
+    string grade;
+    float quantity = 0.0f;
+    int priority = 1;
+    string status;
+};
+
+struct Delivery {
+    string deliveryID;
+    string orderID;
+    string buyerID;
+    string produceID;
+    int lotID = 0;
+    float quantity = 0.0f;
+    string status;
+};
 
 // Run this program from the Dhanesh folder.
 const string BUYER_FILE    = "../Data/buyer.txt";
@@ -23,6 +80,79 @@ const string DELIVERY_FILE = "../Data/delivery.txt";
 #define SUCCESS "\033[1;32m"
 #define WARNING "\033[1;33m"
 #define ERROR   "\033[1;31m"
+
+// ======================================================
+// COMMON BORDERED TABLE FUNCTION — ADDED
+// ======================================================
+
+void printBoxTable(
+    const string& title,
+    const vector<string>& headers,
+    const vector<vector<string>>& rows,
+    const vector<int>& widths
+) {
+    if (headers.size() != widths.size()) return;
+
+    int totalWidth = 0;
+    for (int w : widths)
+        totalWidth += w + 3;
+
+    if (!widths.empty())
+        totalWidth++;
+
+    auto printBorder = [&]() {
+        cout << CYAN << "+";
+        for (int w : widths)
+            cout << string(w + 2, '-') << "+";
+        cout << RESET << '\n';
+    };
+
+    auto printRow = [&](const vector<string>& cells, bool header) {
+        cout << CYAN << "|";
+
+        for (size_t i = 0; i < widths.size(); i++) {
+            string value = (i < cells.size()) ? cells[i] : "";
+
+            if (value.length() > static_cast<size_t>(widths[i]))
+                value = value.substr(0, widths[i]);
+
+            cout << RESET << " ";
+
+            if (header)
+                cout << BOLD << CYAN;
+
+            cout << left << setw(widths[i]) << value
+                 << RESET << " " << CYAN << "|";
+        }
+
+        cout << RESET << '\n';
+    };
+
+    printBorder();
+
+    int titlePadding = max(
+        0,
+        totalWidth - 2 - static_cast<int>(title.length())
+    );
+
+    int leftPadding = titlePadding / 2;
+    int rightPadding = titlePadding - leftPadding;
+
+    cout << CYAN << "|" << RESET
+         << string(leftPadding, ' ')
+         << BOLD << CYAN << title << RESET
+         << string(rightPadding, ' ')
+         << CYAN << "|" << RESET << '\n';
+
+    printBorder();
+    printRow(headers, true);
+    printBorder();
+
+    for (const auto& row : rows)
+        printRow(row, false);
+
+    printBorder();
+}
 
 vector<Order> orders;
 
@@ -496,20 +626,21 @@ void placeOrder() {
         return;
     }
 
-    cout << HEADER << left
-         << setw(12) << "Buyer ID"
-         << setw(25) << "Buyer Name"
-         << setw(15) << "Phone"
-         << setw(20) << "Address"
-         << RESET << '\n';
+    // Bordered buyer table
+    vector<vector<string>> buyerRows;
 
     for (const Buyer& b : buyers) {
-        cout << left
-             << setw(12) << b.id
-             << setw(25) << b.name
-             << setw(15) << b.phone
-             << setw(20) << b.address << '\n';
+        buyerRows.push_back({
+            b.id, b.name, b.phone, b.address
+        });
     }
+
+    printBoxTable(
+        "REGISTERED BUYERS",
+        {"Buyer ID", "Buyer Name", "Phone", "Address"},
+        buyerRows,
+        {12, 25, 15, 24}
+    );
 
     string buyerID;
 
@@ -522,18 +653,21 @@ void placeOrder() {
              << RESET;
     }
 
-    cout << "\n" << HEADER << left
-         << setw(12) << "Produce ID"
-         << setw(20) << "Produce Name"
-         << setw(12) << "Grade"
-         << RESET << '\n';
+    // Bordered produce table
+    vector<vector<string>> productRows;
 
     for (const Product& p : products) {
-        cout << left
-             << setw(12) << p.id
-             << setw(20) << p.name
-             << setw(12) << p.grade << '\n';
+        productRows.push_back({
+            p.id, p.name, p.grade
+        });
     }
+
+    printBoxTable(
+        "AVAILABLE PRODUCE",
+        {"Produce ID", "Produce Name", "Grade"},
+        productRows,
+        {14, 22, 12}
+    );
 
     Product* selectedProduct = nullptr;
 
@@ -586,31 +720,31 @@ void displayOrders() {
         return;
     }
 
-    cout << HEADER << left
-         << setw(12) << "Order ID"
-         << setw(12) << "Buyer ID"
-         << setw(12) << "Produce ID"
-         << setw(10) << "Grade"
-         << setw(14) << "Quantity"
-         << setw(10) << "Priority"
-         << setw(15) << "Status"
-         << RESET << '\n';
-
-    cout << string(85, '-') << '\n';
+    vector<vector<string>> rows;
 
     for (const Order& o : orders) {
-        cout << left
-             << setw(12) << o.orderID
-             << setw(12) << o.buyerID
-             << setw(12) << o.produceID
-             << setw(10) << o.grade
-             << setw(14) << fixed << setprecision(2)
-             << (to_string(o.quantity) + " kg")
-             << setw(10) << o.priority;
+        ostringstream quantity;
+        quantity << fixed << setprecision(2)
+                 << o.quantity << " kg";
 
-        cout << getStatusColor(o.status)
-             << setw(15) << o.status << RESET << '\n';
+        rows.push_back({
+            o.orderID,
+            o.buyerID,
+            o.produceID,
+            o.grade,
+            quantity.str(),
+            to_string(o.priority),
+            o.status
+        });
     }
+
+    printBoxTable(
+        "ALL BUYER ORDERS",
+        {"Order ID", "Buyer ID", "Produce ID", "Grade",
+         "Quantity", "Priority", "Status"},
+        rows,
+        {12, 12, 14, 10, 14, 10, 15}
+    );
 }
 
 // --------------------------------------------------
@@ -693,20 +827,32 @@ void displayPriorityList() {
         return;
     }
 
-    cout << left << setw(12) << "Order ID"
-         << setw(12) << "Buyer ID"
-         << setw(12) << "Produce ID"
-         << setw(14) << "Quantity"
-         << setw(12) << "Priority" << '\n';
+    vector<vector<string>> rows;
 
     for (const Order& o : pending) {
-        cout << left << setw(12) << o.orderID
-             << setw(12) << o.buyerID
-             << setw(12) << o.produceID
-             << setw(14) << fixed << setprecision(2)
-             << (to_string(o.quantity) + " kg")
-             << setw(12) << o.priority << '\n';
+        ostringstream quantity;
+        quantity << fixed << setprecision(2)
+                 << o.quantity << " kg";
+
+        string priorityName =
+            o.priority == 1 ? "High" :
+            o.priority == 2 ? "Medium" : "Low";
+
+        rows.push_back({
+            o.orderID,
+            o.buyerID,
+            o.produceID,
+            quantity.str(),
+            priorityName
+        });
     }
+
+    printBoxTable(
+        "PENDING ORDER PRIORITY",
+        {"Order ID", "Buyer ID", "Produce ID", "Quantity", "Priority"},
+        rows,
+        {12, 12, 14, 14, 14}
+    );
 }
 
 // --------------------------------------------------
@@ -731,7 +877,6 @@ float getSoldForLot(
 // --------------------------------------------------
 // DISTRIBUTION
 // --------------------------------------------------
-
 
 void processDistribution() {
     cout << "\n" << TITLE
@@ -947,7 +1092,6 @@ void processDistribution() {
     }
 }
 
-
 // --------------------------------------------------
 // LOT TABLE - SAME STYLE AS MEMBER 2 SCREENSHOT
 // --------------------------------------------------
@@ -1038,30 +1182,31 @@ void displayAllDeliveries(const vector<Delivery>& deliveries) {
         return;
     }
 
-    cout << HEADER << left
-         << setw(12) << "Delivery ID"
-         << setw(12) << "Order ID"
-         << setw(12) << "Buyer ID"
-         << setw(12) << "Produce ID"
-         << setw(10) << "Lot ID"
-         << setw(14) << "Quantity"
-         << setw(15) << "Status"
-         << RESET << '\n';
-
-    cout << string(87, '-') << '\n';
+    vector<vector<string>> rows;
 
     for (const Delivery& d : deliveries) {
-        cout << left
-             << setw(12) << d.deliveryID
-             << setw(12) << d.orderID
-             << setw(12) << d.buyerID
-             << setw(12) << d.produceID
-             << setw(10) << d.lotID
-             << setw(14) << (to_string(d.quantity) + " kg");
+        ostringstream quantity;
+        quantity << fixed << setprecision(2)
+                 << d.quantity << " kg";
 
-        cout << getStatusColor(d.status)
-             << setw(15) << d.status << RESET << '\n';
+        rows.push_back({
+            d.deliveryID,
+            d.orderID,
+            d.buyerID,
+            d.produceID,
+            to_string(d.lotID),
+            quantity.str(),
+            d.status
+        });
     }
+
+    printBoxTable(
+        "ALL DELIVERY RECORDS",
+        {"Delivery ID", "Order ID", "Buyer ID", "Produce ID",
+         "Lot ID", "Quantity", "Status"},
+        rows,
+        {13, 12, 12, 14, 10, 14, 15}
+    );
 }
 
 void updateDeliveryStatus(
@@ -1156,6 +1301,8 @@ void manageDeliveries() {
 // --------------------------------------------------
 // MAIN MENU
 // --------------------------------------------------
+
+void showOrderReports();
 
 int main() {
     loadOrders();
