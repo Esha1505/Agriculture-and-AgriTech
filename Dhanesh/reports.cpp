@@ -708,7 +708,7 @@ static void stockReport() {
 
     printReportBoxTable(
         "DETAILED LOT INFORMATION",
-        {"Lot ID", "Produce", "Remaining", "Shelf Life", "Status"},
+        {"Lot ID", "ProducT", "Remaining", "Shelf Life", "Status"},
         lotRows,
         {10, 16, 14, 12, 15}
     );
@@ -724,10 +724,10 @@ static void produceDemandReport() {
     vector<ProduceReport> report =
         buildProduceReport(products);
 
-    reportTitle("PRODUCE-WISE DEMAND ANALYSIS");
+    reportTitle("PRODUCT-WISE DEMAND ANALYSIS");
 
     if (report.empty()) {
-        cout << WARNING << "No produce or order records found.\n"
+        cout << WARNING << "No product or order records found.\n"
              << RESET;
         return;
     }
@@ -779,8 +779,8 @@ static void produceDemandReport() {
     }
 
     printReportBoxTable(
-        "PRODUCE DEMAND DETAILS",
-        {"Produce ID", "Produce", "Orders",
+        "PRODUCT DEMAND DETAILS",
+        {"Product ID", "Product", "Orders",
          "Demand (kg)", "Fulfilled", "Pending"},
         demandRows,
         {14, 17, 12, 15, 14, 12}
@@ -1271,7 +1271,7 @@ void showOrderReports() {
              << "1. Overall Dashboard\n"
              << "2. Order Status Analysis\n"
              << "3. Stock Availability Report\n"
-             << "4. Produce-wise Demand Analysis\n"
+             << "4. Product-wise Demand Analysis\n"
              << "5. Buyer Fulfilment Report\n"
              << "6. Delivery Performance Report\n"
              << "7. Inventory Alerts\n"

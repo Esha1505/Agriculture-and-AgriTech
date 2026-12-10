@@ -167,7 +167,7 @@ public:
     // ------------------------ Add a new lot -------------------------------------
     void add_lot() {
         Lot l;          // creates lot object called as 'l'.
-        printTitle("ADD A NEW PRODUCE LOT");
+        printTitle("ADD A NEW PRODUCT LOT");
         cout << YELLOW << "Enter Farmer ID: " << RESET;
         cin >> l.farmerId;
 
@@ -177,7 +177,7 @@ public:
             return;
         }
 
-        cout << YELLOW << "Enter produce name (one word): " << RESET;
+        cout << YELLOW << "Enter product name (one word): " << RESET;
         cin >> l.produceName;
         do
         {
@@ -292,7 +292,7 @@ public:
         saveToFile();                      // update the file with the new status
         printSuccess("Pickup scheduled successfully.");
         cout << "  Lot ID     : " << l.lotId << '\n'
-             << "  Produce    : " << l.produceName << '\n'
+             << "  Product    : " << l.produceName << '\n'
              << "  Shelf life : " << l.shelf_life << " day(s)\n";
     }
 
@@ -311,7 +311,7 @@ public:
         saveToFile();
         printSuccess("Lot collected successfully!");
         cout << "  Lot ID   : " << l.lotId << '\n'
-             << "  Produce  : " << l.produceName << '\n'
+             << "  Product  : " << l.produceName << '\n'
              << "  Quantity : " << l.quantity << " kg\n"
              << "  Farmer   : " << l.farmerId << '\n';
     }
@@ -323,7 +323,7 @@ public:
 {
     if (all_lots.empty())
     {
-        printTitle("ALL REGISTERED PRODUCE LOTS");
+        printTitle("ALL REGISTERED PRODUCT LOTS");
         printWarning("No lots have been recorded yet.");
         return;
     }
@@ -334,7 +334,7 @@ public:
     cout << CYAN << "+" << string(width, '-') << "+" << RESET << '\n';
 
     // TABLE TITLE (CENTERED)
-    string title = "ALL REGISTERED PRODUCE LOTS";
+    string title = "ALL REGISTERED PRODUCT LOTS";
     int leftSpace = (width - title.length()) / 2;
     int rightSpace = width - title.length() - leftSpace;
 
@@ -352,7 +352,7 @@ public:
          << left
          << setw(8)  << " LOT ID" << "|"
          << setw(12) << " FARMER ID" << "|"
-         << setw(12) << " PRODUCE" << "|"
+         << setw(12) << " PRODUCT" << "|"
          << right
          << setw(10) << "QUANTITY" << "|"
          << setw(12) << "PRICE (Rs.)" << "|"
@@ -426,7 +426,7 @@ public:
         cout << BOLD << left
              << setw(9)  << "LOT ID"
              << setw(11) << "FARMER ID"
-             << setw(18) << "PRODUCE"
+             << setw(18) << "PRODUCT"
              << right << setw(12) << "QUANTITY"
              << setw(13) << "PRICE (Rs.)"
              << setw(15) << "SHELF (days)"
@@ -501,7 +501,7 @@ void procurementMenu() {
              << RESET;
         printLine('=', 58);
 
-        cout << "  " << GREEN << "[1]" << RESET << "  Add a new produce lot\n" ;
+        cout << "  " << GREEN << "[1]" << RESET << "  Add a new producT lot\n" ;
         cout << "  " << GREEN << "[2]" << RESET << "  Schedule next pickup (most urgent)\n";
         cout << "  " << GREEN << "[3]" << RESET << "  Collect next lot\n";
         cout << "  " << GREEN << "[4]" << RESET << "  View all registered lots\n";

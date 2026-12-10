@@ -664,7 +664,7 @@ void placeOrder() {
 
     printBoxTable(
         "AVAILABLE PRODUCE",
-        {"Produce ID", "Produce Name", "Grade"},
+        {"Product ID", "Product Name", "Grade"},
         productRows,
         {14, 22, 12}
     );
@@ -740,7 +740,7 @@ void displayOrders() {
 
     printBoxTable(
         "ALL BUYER ORDERS",
-        {"Order ID", "Buyer ID", "Produce ID", "Grade",
+        {"Order ID", "Buyer ID", "Product ID", "Grade",
          "Quantity", "Priority", "Status"},
         rows,
         {12, 12, 14, 10, 14, 10, 15}
@@ -759,7 +759,7 @@ void searchOrder() {
             cout << "\n" << SUCCESS << "ORDER FOUND\n" << RESET;
             cout << "Order ID : " << o.orderID << '\n'
                  << "Buyer ID : " << o.buyerID << '\n'
-                 << "Produce  : " << o.produceID << '\n'
+                 << "Product  : " << o.produceID << '\n'
                  << "Grade    : " << o.grade << '\n'
                  << "Quantity : " << fixed << setprecision(2)
                  << o.quantity << " kg\n"
@@ -849,7 +849,7 @@ void displayPriorityList() {
 
     printBoxTable(
         "PENDING ORDER PRIORITY",
-        {"Order ID", "Buyer ID", "Produce ID", "Quantity", "Priority"},
+        {"Order ID", "Buyer ID", "Product ID", "Quantity", "Priority"},
         rows,
         {12, 12, 14, 14, 14}
     );
@@ -931,7 +931,7 @@ void processDistribution() {
 
         if (product == nullptr) {
             cout << ERROR
-                 << "Produce record missing for "
+                 << "Product record missing for "
                  << o.orderID << ". Stopping allocation.\n"
                  << RESET;
             break;
@@ -1128,7 +1128,7 @@ void displayLotTable() {
     cout << CYAN << BOLD
          << "|" << left << setw(9) << " LOT ID"
          << "|" << setw(12) << " FARMER ID"
-         << "|" << setw(14) << " PRODUCE"
+         << "|" << setw(14) << " PRODUCT"
          << "|" << right << setw(12) << " QUANTITY"
          << "|" << setw(12) << " SOLD (kg)"
          << "|" << setw(13) << " PRICE (Rs.)"
@@ -1202,7 +1202,7 @@ void displayAllDeliveries(const vector<Delivery>& deliveries) {
 
     printBoxTable(
         "ALL DELIVERY RECORDS",
-        {"Delivery ID", "Order ID", "Buyer ID", "Produce ID",
+        {"Delivery ID", "Order ID", "Buyer ID", "Product ID",
          "Lot ID", "Quantity", "Status"},
         rows,
         {13, 12, 12, 14, 10, 14, 15}
@@ -1251,7 +1251,7 @@ void manageDeliveries() {
              << "1. Display All Deliveries\n"
              << "2. Dispatch Delivery\n"
              << "3. Mark Delivery as Delivered\n"
-             << "4. Display All Produce Lots\n"
+             << "4. Display All Product Lots\n"
              << "0. Back to Main Menu\n"
              << "====================================\n"
              << "Enter your choice: ";
@@ -1323,7 +1323,7 @@ int main() {
              << "6. Distribution Management\n"
              << "7. Order Reports\n"
              << "8. Delivery Management\n"
-             << "9. Display All Produce Lots\n"
+             << "9. Display All Product Lots\n"
              << "0. Save and Exit\n"
              << "====================================\n"
              << "Enter your choice: ";
