@@ -21,8 +21,8 @@ using namespace std;
 //                  CONSTANTS
 // ==================================================
 
-const string LOTS_FILE = "lots.txt";
-const string DELIVERY_FILE = "deliveries.txt";
+const string LOTS_FILE = "Data/lots.txt";
+const string DELIVERY_FILE = "Data/deliveries.txt";
 
 // Minimum column widths used by every stock table.
 constexpr int MIN_LOT_ID_WIDTH = 12;
