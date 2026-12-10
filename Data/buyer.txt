@@ -1,13 +1,5 @@
-<<<<<<< HEAD
 B001|Amit|7045625994|thane
 B002|Priya|8965754826|nashik
 B003|Ronak|9865731485|pune
-B004|Prachi|4586259431|palghar
 B005|Neha|3258694527|satara
-=======
-B001|dhanesh |7045625994|thane
-B002|yesha |8965754826|nashik
-B003|shani |9865731485|pune
-B004|esha |4586259431|palghar
-B005|rahul |3258694527|satara
->>>>>>> d26e7908470b32a27800961e561caf794498a2cd
+B006|Esha|8642598515|thane
