@@ -530,12 +530,11 @@ void procurementMenu() {
     } while (choice != 6);
 }
 
-// ---------------------------------------------------------
-// Standalone testing: compile with  g++ -DTEST_PROCUREMENT procurment.cpp
-// ---------------------------------------------------------
-#ifdef TEST_PROCUREMENT
-int main() {
+int main()
+{
+    cout << "\nStarting Procurement System...\n";
+
     procurementMenu();
+
     return 0;
 }
-#endif
