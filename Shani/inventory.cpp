@@ -21,14 +21,8 @@ using namespace std;
 //                  CONSTANTS
 // ==================================================
 
-const string LOTS_FILE = "Data/lots.txt";
-const string DELIVERY_FILE = "Data/deliveries.txt";
-
-// Minimum column widths used by every stock table.
-constexpr int MIN_LOT_ID_WIDTH = 12;
-constexpr int MIN_GRADE_WIDTH = 12;
-constexpr int MIN_QUANTITY_WIDTH = 15;
-constexpr int MIN_PRIORITY_WIDTH = 15;
+const string LOTS_FILE = "lots.txt";
+const string DELIVERY_FILE = "deliveries.txt";
 
 // ==================================================
 //                     COLOURS
@@ -118,6 +112,13 @@ int readInt(const string& message)
             return value;
         }
 
+        // End of input (a closed pipe or Ctrl+Z): stop asking forever.
+        if (cin.eof())
+        {
+            cout << "\n";
+            exit(0);
+        }
+
         cout << Color::paint("Invalid input! Enter a number.", Color::RED) << "\n";
 
         cin.clear();
@@ -158,32 +159,84 @@ int findLotIndex(const vector<Stock>& inventory, int lotID)
 //                  TEXT FORMATTING
 // ==================================================
 
+// Count the characters a console actually prints, ignoring ANSI colour codes.
+// This is what keeps every table column perfectly aligned even when the
+// text inside a cell is coloured.
+int visibleLength(const string& text)
+{
+    int count = 0;
+
+    for (size_t i = 0; i < text.size(); )
+    {
+        // Skip an escape sequence such as "\033[1m".
+        if (static_cast<unsigned char>(text[i]) == 0x1B &&
+            i + 1 < text.size() && text[i + 1] == '[')
+        {
+            size_t j = i + 2;
+
+            while (j < text.size() &&
+                   !(text[j] >= '@' && text[j] <= '~'))
+            {
+                ++j;
+            }
+
+            i = (j < text.size()) ? j + 1 : text.size();
+            continue;
+        }
+
+        ++count;
+        ++i;
+    }
+
+    return count;
+}
+
 // Pad text on the right so it fills the column
 string padRight(const string& text, int width)
 {
-    if (static_cast<int>(text.size()) >= width)
+    const int length = visibleLength(text);
+
+    if (length >= width)
     {
         return text;
     }
 
-    return text + string(width - text.size(), ' ');
+    return text + string(width - length, ' ');
 }
 
 // Pad text on the left so it fills the column
 string padLeft(const string& text, int width)
 {
-    if (static_cast<int>(text.size()) >= width)
+    const int length = visibleLength(text);
+
+    if (length >= width)
     {
         return text;
     }
 
-    return string(width - text.size(), ' ') + text;
+    return string(width - length, ' ') + text;
 }
 
-// Print a banner style heading such as "===== TITLE ====="
-void printSectionTitle(const string& title)
+// Build a string of "count" copies of one character
+string repeat(char value, int count)
 {
-    cout << "\n" << Color::paint(title, Color::MAGENTA, Color::BOLD) << "\n";
+    return string(count > 0 ? count : 0, value);
+}
+
+// Centre text inside a given width
+string centre(const string& text, int width)
+{
+    const int length = visibleLength(text);
+
+    if (length >= width)
+    {
+        return text;
+    }
+
+    const int space = width - length;
+    const int left = space / 2;
+
+    return repeat(' ', left) + text + repeat(' ', space - left);
 }
 
 // Print a label and a highlighted value on one line
@@ -193,107 +246,263 @@ void printValue(const string& label, const string& value)
 }
 
 // ==================================================
-//                  TABLE FORMATTING
+//                  BOX TABLES
 // ==================================================
 
-// Column widths shared by a single table
-struct ColumnWidths
+// One cell of a box table
+struct Cell
 {
-    int lotID = MIN_LOT_ID_WIDTH;
-    int grade = MIN_GRADE_WIDTH;
-    int quantity = MIN_QUANTITY_WIDTH;
-    int priority = MIN_PRIORITY_WIDTH;
-
-    int totalWidth() const
-    {
-        return lotID + grade + quantity + priority;
-    }
+    string text;
+    const char* colour = nullptr;   // nullptr = print the text uncoloured
+    const char* style = "";
+    bool rightAlign = false;
 };
 
-// Grow the default columns so no value can overflow its column
-ColumnWidths measureColumns(const vector<Stock>& stocks)
+// A complete box table with an optional title and header row
+struct Table
 {
-    ColumnWidths widths;
+    string title;
+    vector<string> headers;
+    vector<vector<Cell>> rows;
+    string emptyMessage;
 
-    for (const Stock& stock : stocks)
+    // Draw a horizontal line after every data row (a full grid).
+    // Set to false for simple list style boxes such as the menu.
+    bool rowLines = true;
+};
+
+// Draw one full border line.
+// With junctions it becomes a real grid:  +--------+-------+--------+
+// Without them it is one long rule:      +--------------------------+
+string tableBorder(const vector<int>& widths, bool junctions)
+{
+    string line(1, '+');
+
+    for (size_t c = 0; c < widths.size(); ++c)
     {
-        const int lotIDWidth =
-            static_cast<int>(to_string(stock.lotID).size()) + 2;
-        const int gradeWidth =
-            static_cast<int>(stock.grade.size()) + 2;
-        const int quantityWidth =
-            static_cast<int>(to_string(stock.quantity).size()) + 2;
-        const int priorityWidth =
-            static_cast<int>(to_string(stock.dispatchPriority).size()) + 2;
+        line += repeat('-', widths[c] + 2);
 
-        widths.lotID = max(widths.lotID, lotIDWidth);
-        widths.grade = max(widths.grade, gradeWidth);
-        widths.quantity = max(widths.quantity, quantityWidth);
-        widths.priority = max(widths.priority, priorityWidth);
+        if (junctions)
+        {
+            line += '+';
+        }
     }
 
-    return widths;
+    if (!junctions)
+    {
+        // The '+' positions are simply filled with dashes so the rule
+        // still spans the exact same width as the grid lines.
+        line += repeat('-', static_cast<int>(widths.size()) - 1);
+        line += '+';
+    }
+
+    return Color::paint(line, Color::MAGENTA, Color::BOLD);
 }
 
-// Display table heading
-void displayHeader(const ColumnWidths& widths)
+// Print one row of cells, each surrounded by vertical bars
+void printTableRow(const vector<int>& widths, const vector<Cell>& cells)
 {
+    const string bar = Color::paint("|", Color::MAGENTA, Color::BOLD);
+
+    string line = bar;
+
+    for (size_t c = 0; c < widths.size(); ++c)
+    {
+        Cell cell;
+
+        if (c < cells.size())
+        {
+            cell = cells[c];
+        }
+
+        const string text = cell.rightAlign
+                                ? padLeft(cell.text, widths[c])
+                                : padRight(cell.text, widths[c]);
+
+        line += ' ';
+        line += Color::paint(text, cell.colour, cell.style);
+        line += ' ';
+        line += bar;
+    }
+
+    cout << line << "\n";
+}
+
+// Draw a whole table: borders, title, header and every data row
+void drawTable(const Table& table)
+{
+    int columns = static_cast<int>(table.headers.size());
+
+    for (const vector<Cell>& row : table.rows)
+    {
+        columns = max(columns, static_cast<int>(row.size()));
+    }
+
+    if (columns == 0)
+    {
+        return;
+    }
+
+    vector<int> widths(static_cast<size_t>(columns), 0);
+
+    for (size_t c = 0; c < table.headers.size(); ++c)
+    {
+        widths[c] = visibleLength(table.headers[c]);
+    }
+
+    for (const vector<Cell>& row : table.rows)
+    {
+        for (size_t c = 0; c < row.size() && c < widths.size(); ++c)
+        {
+            widths[c] = max(widths[c], visibleLength(row[c].text));
+        }
+    }
+
+    // Total printed width of the table, borders included
+    auto totalWidth = [&]()
+    {
+        int width = 1 + columns;
+
+        for (int value : widths)
+        {
+            width += value + 2;
+        }
+
+        return width;
+    };
+
+    // Widen the last column when the title does not fit yet
+    if (!table.title.empty())
+    {
+        const int needed = visibleLength(table.title) + 4;
+
+        if (needed > totalWidth())
+        {
+            widths[columns - 1] += needed - totalWidth();
+        }
+    }
+
+    const string bar = Color::paint("|", Color::MAGENTA, Color::BOLD);
+    const int innerWidth = totalWidth() - 2;
+
     cout << "\n";
+    cout << tableBorder(widths, false) << "\n";
 
-    cout << Color::paint(
-                padRight("LOT ID", widths.lotID) +
-                padRight("GRADE", widths.grade) +
-                padLeft("QUANTITY", widths.quantity) +
-                padLeft("PRIORITY", widths.priority),
-                Color::CYAN,
-                Color::BOLD)
-         << "\n";
-
-    cout << Color::paint(string(widths.totalWidth(), '-'), Color::GREY) << "\n";
-}
-
-// Display one stock row inside the given columns
-void displayStock(const Stock& stock, const ColumnWidths& widths)
-{
-    const string lotID = padRight(to_string(stock.lotID), widths.lotID);
-    const string grade = padRight(stock.grade, widths.grade);
-    const string quantity = padLeft(to_string(stock.quantity), widths.quantity);
-    const string priority =
-        padLeft(to_string(stock.dispatchPriority), widths.priority);
-
-    // Priority colours: 1 = urgent, 2 = medium, 3 = normal.
-    const char* priorityColour = Color::GREEN;
-
-    if (stock.dispatchPriority == 1)
+    // Title row: centred and highlighted. The lines around it stay
+    // continuous because the title spans every column.
+    if (!table.title.empty())
     {
-        priorityColour = Color::RED;
-    }
-    else if (stock.dispatchPriority == 2)
-    {
-        priorityColour = Color::YELLOW;
+        cout << bar
+             << Color::paint(centre(table.title, innerWidth), Color::WHITE, Color::BOLD)
+             << bar << "\n";
+        cout << tableBorder(widths, false) << "\n";
     }
 
-    // Empty lots are highlighted so they are easy to spot.
-    const char* quantityColour =
-        stock.quantity == 0 ? Color::RED : Color::WHITE;
+    // Header row
+    if (!table.headers.empty())
+    {
+        vector<Cell> headerCells;
 
-    cout << Color::paint(lotID, Color::WHITE)
-         << Color::paint(grade, Color::CYAN)
-         << Color::paint(quantity, quantityColour)
-         << Color::paint(priority, priorityColour) << "\n";
+        for (const string& header : table.headers)
+        {
+            headerCells.push_back(Cell{ header, Color::WHITE, Color::BOLD });
+        }
+
+        printTableRow(widths, headerCells);
+        cout << tableBorder(widths, true) << "\n";
+    }
+
+    // Data rows (or a single centred message when there is nothing to show)
+    if (table.rows.empty() && !table.emptyMessage.empty())
+    {
+        cout << bar
+             << Color::paint(centre(table.emptyMessage, innerWidth), Color::YELLOW)
+             << bar << "\n";
+        cout << tableBorder(widths, table.rowLines) << "\n";
+        return;
+    }
+
+    // Every row is followed by a full grid line, so the table has both
+    // vertical column separators and horizontal row separators.
+    for (const vector<Cell>& row : table.rows)
+    {
+        printTableRow(widths, row);
+
+        if (table.rowLines)
+        {
+            cout << tableBorder(widths, true) << "\n";
+        }
+    }
+
+    // Without row lines only the closing border under the last row is drawn
+    if (!table.rowLines && !table.rows.empty())
+    {
+        cout << tableBorder(widths, false) << "\n";
+    }
 }
 
-// Display a heading, separator and every row of a stock table
-void displayStockTable(const vector<Stock>& stocks)
+// Build one menu line, for example "   2.  Track Stock"
+string optionLine(int number, const string& label)
 {
-    const ColumnWidths widths = measureColumns(stocks);
+    const string numberText = to_string(number) + ".";
 
-    displayHeader(widths);
+    return "  " + Color::paint(padLeft(numberText, 2), Color::YELLOW, Color::BOLD) +
+           "  " + Color::paint(label, Color::WHITE);
+}
+
+// Draw a box holding a numbered list of menu options
+void drawOptionsBox(const string& title, const vector<string>& labels)
+{
+    Table table;
+    table.title = title;
+    table.rowLines = false;   // a menu reads better without a line per option
+
+    for (size_t i = 0; i < labels.size(); ++i)
+    {
+        table.rows.push_back({ Cell{ optionLine(static_cast<int>(i) + 1, labels[i]) } });
+    }
+
+    drawTable(table);
+}
+
+// ==================================================
+//                  STOCK TABLE
+// ==================================================
+
+// Display every stock row inside a titled box table
+void displayStockTable(const vector<Stock>& stocks, const string& title)
+{
+    Table table;
+    table.title = title;
+    table.headers = { "LOT ID", "GRADE", "QUANTITY", "PRIORITY" };
+    table.emptyMessage = "No stock records to display.";
 
     for (const Stock& stock : stocks)
     {
-        displayStock(stock, widths);
+        // Priority colours: 1 = urgent, 2 = medium, 3 = normal.
+        const char* priorityColour = Color::GREEN;
+
+        if (stock.dispatchPriority == 1)
+        {
+            priorityColour = Color::RED;
+        }
+        else if (stock.dispatchPriority == 2)
+        {
+            priorityColour = Color::YELLOW;
+        }
+
+        // Empty lots are highlighted so they are easy to spot.
+        const char* quantityColour = stock.quantity == 0 ? Color::RED : Color::WHITE;
+
+        table.rows.push_back({
+            Cell{ to_string(stock.lotID), Color::WHITE, "", false },
+            Cell{ stock.grade, Color::CYAN, "", false },
+            Cell{ to_string(stock.quantity), quantityColour, "", true },
+            Cell{ to_string(stock.dispatchPriority), priorityColour, "", true }
+        });
     }
+
+    drawTable(table);
 }
 
 // ==================================================
@@ -594,9 +803,7 @@ void showInventory(const vector<Stock>& inventory)
         return;
     }
 
-    printSectionTitle("========== AVAILABLE WAREHOUSE STOCK ==========");
-
-    displayStockTable(inventory);
+    displayStockTable(inventory, "AVAILABLE WAREHOUSE STOCK");
 
     int totalStock = 0;
 
@@ -625,9 +832,7 @@ void trackByLotID(const vector<Stock>& inventory)
         return;
     }
 
-    printSectionTitle("Stock Details:");
-
-    displayStockTable({ inventory[index] });
+    displayStockTable({ inventory[index] }, "STOCK DETAILS");
 }
 
 void trackByGrade(const vector<Stock>& inventory)
@@ -651,9 +856,7 @@ void trackByGrade(const vector<Stock>& inventory)
         }
     }
 
-    printSectionTitle("========== STOCK BY GRADE " + grade + " ==========");
-
-    displayStockTable(matches);
+    displayStockTable(matches, "STOCK BY GRADE " + grade);
 
     if (matches.empty())
     {
@@ -667,9 +870,7 @@ void trackByGrade(const vector<Stock>& inventory)
 
 void trackStock(const vector<Stock>& inventory)
 {
-    printSectionTitle("========== TRACK STOCK ==========");
-    cout << Color::paint("1.", Color::YELLOW, Color::BOLD) << " Search by Lot ID\n";
-    cout << Color::paint("2.", Color::YELLOW, Color::BOLD) << " Search by Grade\n";
+    drawOptionsBox("TRACK STOCK", { "Search by Lot ID", "Search by Grade" });
 
     const int choice = readInt("\nEnter your choice: ");
 
@@ -741,19 +942,26 @@ void dispatchStock(vector<Stock>& inventory)
     // Save dispatch history
     const bool historySaved = saveDispatchRecord(lotID, quantity);
 
-    cout << "\n" << Color::paint("Stock dispatched successfully!", Color::GREEN, Color::BOLD) << "\n";
-    cout << Color::paint("Lot ID: ", Color::WHITE) << lotID << "\n";
-    cout << Color::paint("Dispatched Quantity: ", Color::WHITE) << quantity << "\n";
-    cout << Color::paint("Remaining Quantity: ", Color::WHITE)
-         << Color::paint(to_string(inventory[index].quantity), Color::YELLOW, Color::BOLD)
-         << "\n";
-    cout << "\n" << Color::paint("lots.txt updated successfully!", Color::GREEN) << "\n";
+    // Show a receipt style box for the completed dispatch
+    Table receipt;
+    receipt.title = "DISPATCH COMPLETED";
+    receipt.headers = { "FIELD", "DETAILS" };
+    receipt.rows = {
+        { Cell{ "Lot ID", Color::WHITE }, Cell{ to_string(lotID), Color::GREEN, Color::BOLD } },
+        { Cell{ "Dispatched Quantity", Color::WHITE }, Cell{ to_string(quantity), Color::YELLOW, Color::BOLD, true } },
+        { Cell{ "Remaining Quantity", Color::WHITE }, Cell{ to_string(inventory[index].quantity), Color::CYAN, Color::BOLD, true } },
+        { Cell{ "lots.txt", Color::WHITE }, Cell{ "Updated", Color::GREEN, Color::BOLD } },
+        { Cell{ "deliveries.txt", Color::WHITE },
+          Cell{ historySaved ? "Updated" : "Not saved",
+                historySaved ? Color::GREEN : Color::YELLOW,
+                Color::BOLD } }
+    };
 
-    if (historySaved)
-    {
-        cout << Color::paint("deliveries.txt updated successfully!", Color::GREEN) << "\n";
-    }
-    else
+    drawTable(receipt);
+
+    cout << "\n" << Color::paint("Stock dispatched successfully!", Color::GREEN, Color::BOLD) << "\n";
+
+    if (!historySaved)
     {
         cout << Color::paint("Warning: Dispatch history could not be saved.", Color::YELLOW) << "\n";
     }
@@ -795,9 +1003,7 @@ void showLowStock(const vector<Stock>& inventory)
         lowStockLots.push_back(stock);
     }
 
-    printSectionTitle("========== LOW STOCK LOTS ==========");
-
-    displayStockTable(lowStockLots);
+    displayStockTable(lowStockLots, "LOW STOCK LOTS (LIMIT " + to_string(limit) + ")");
 
     if (lowStockLots.empty())
     {
@@ -811,9 +1017,7 @@ void showLowStock(const vector<Stock>& inventory)
 
 void sortStock(const vector<Stock>& inventory)
 {
-    printSectionTitle("========== SORT STOCK ==========");
-    cout << Color::paint("1.", Color::YELLOW, Color::BOLD) << " Sort by Quantity\n";
-    cout << Color::paint("2.", Color::YELLOW, Color::BOLD) << " Sort by Dispatch Priority\n";
+    drawOptionsBox("SORT STOCK", { "Sort by Quantity", "Sort by Dispatch Priority" });
 
     const int choice = readInt("\nEnter your choice: ");
 
@@ -823,12 +1027,10 @@ void sortStock(const vector<Stock>& inventory)
     {
         case 1:
             mode = SortMode::QUANTITY;
-            printSectionTitle("========== SORTED BY QUANTITY ==========");
             break;
 
         case 2:
             mode = SortMode::DISPATCH_PRIORITY;
-            printSectionTitle("========== SORTED BY DISPATCH PRIORITY ==========");
             break;
 
         default:
@@ -852,7 +1054,10 @@ void sortStock(const vector<Stock>& inventory)
         sorted.push_back(minHeap.pop());
     }
 
-    displayStockTable(sorted);
+    displayStockTable(sorted,
+                      mode == SortMode::QUANTITY
+                          ? "SORTED BY QUANTITY"
+                          : "SORTED BY DISPATCH PRIORITY");
 }
 
 // ==================================================
@@ -861,19 +1066,13 @@ void sortStock(const vector<Stock>& inventory)
 
 void showMenu()
 {
-    const string rule = "============================================";
-
-    cout << "\n\n";
-    cout << Color::paint(rule, Color::CYAN) << "\n";
-    cout << Color::paint("       INVENTORY & STOCK MANAGEMENT", Color::WHITE, Color::BOLD) << "\n";
-    cout << Color::paint(rule, Color::CYAN) << "\n";
-    cout << Color::paint("  1.", Color::YELLOW, Color::BOLD) << " Display Available Stock\n";
-    cout << Color::paint("  2.", Color::YELLOW, Color::BOLD) << " Track Stock by Lot ID / Grade\n";
-    cout << Color::paint("  3.", Color::YELLOW, Color::BOLD) << " Dispatch Stock\n";
-    cout << Color::paint("  4.", Color::YELLOW, Color::BOLD) << " Identify Low Stock Lots\n";
-    cout << Color::paint("  5.", Color::YELLOW, Color::BOLD) << " Sort Stock by Quantity / Priority\n";
-    cout << Color::paint("  6.", Color::RED, Color::BOLD) << " Exit\n";
-    cout << Color::paint(rule, Color::CYAN) << "\n";
+    drawOptionsBox("INVENTORY & STOCK MANAGEMENT",
+                   { "Display Available Stock",
+                     "Track Stock by Lot ID / Grade",
+                     "Dispatch Stock",
+                     "Identify Low Stock Lots",
+                     "Sort Stock by Quantity / Priority",
+                     "Exit" });
 }
 
 int main()
@@ -900,7 +1099,7 @@ int main()
     {
         showMenu();
 
-        choice = readInt("Enter your choice: ");
+        choice = readInt("\nSelect an option (1-6): ");
 
         switch (choice)
         {
