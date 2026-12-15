@@ -1,0 +1,1 @@
+# invoice|datetime|lot|grade|product|quantity|purchase_price|selling_price|revenue|cost|profit
