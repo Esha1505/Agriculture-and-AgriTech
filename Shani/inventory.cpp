@@ -876,7 +876,7 @@ void showMenu()
     cout << Color::paint(rule, Color::CYAN) << "\n";
 }
 
-int main()
+void inventoryMenu()
 {
     Color::enable();
 
@@ -888,7 +888,7 @@ int main()
     // Load current stock from lots.txt
     if (!loadInventory(inventory))
     {
-        return 1;
+        return;
     }
 
     // Do not load and deduct deliveries again.
@@ -935,5 +935,5 @@ int main()
 
     } while (choice != 6);
 
-    return 0;
+    // return 0;
 }

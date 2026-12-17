@@ -1304,7 +1304,7 @@ void manageDeliveries() {
 
 void showOrderReports();
 
-int main() {
+void orderMenu() {
     loadOrders();
 
     int choice = -1;
@@ -1366,5 +1366,5 @@ int main() {
 
     } while (choice != 0);
 
-    return 0;
+    // return 0;
 }

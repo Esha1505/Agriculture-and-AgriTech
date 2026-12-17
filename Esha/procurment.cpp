@@ -530,11 +530,11 @@ void procurementMenu() {
     } while (choice != 6);
 }
 
-int main()
-{
-    cout << "\nStarting Procurement System...\n";
+// int main()
+// {
+//     cout << "\nStarting Procurement System...\n";
 
-    procurementMenu();
+//     procurementMenu();
 
-    return 0;
-}
+//     return 0;
+// }
