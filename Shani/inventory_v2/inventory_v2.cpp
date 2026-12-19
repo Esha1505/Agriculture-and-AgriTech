@@ -10,13 +10,13 @@
 //   * Daily / weekly / monthly / yearly / 5-year / lifetime reports
 //   * Persistent sales, transaction and business report files
 //
-// Data files used:
-//   lots.txt             - stock lots (same format as before)
-//   deliveries.txt       - original dispatch log (same format as before)
-//   products.txt         - grade, product name, purchase price, selling price
-//   sales.txt            - one line per sale with full financial details
-//   transactions.txt     - audit log of sales and price changes
-//   business_reports.txt - running business snapshot after every sale
+// Data files used (stored in the data folder):
+//   data/lot.txt             - stock lots (same format as before)
+//   data/deliveries.txt      - original dispatch log (same format as before)
+//   data/produce.txt         - grade, product name, purchase price, selling price
+//   data/sales.txt           - one line per sale with full financial details
+//   data/transactions.txt    - audit log of sales and price changes
+//   data/business_report.txt - running business snapshot after every sale
 //
 // Build:
 //   g++ -std=c++17 inventory_v2.cpp -o inventory_v2.exe
@@ -54,12 +54,13 @@ using namespace std;
 //                  CONSTANTS
 // ==================================================
 
-const string LOTS_FILE = "lots.txt";
-const string DELIVERY_FILE = "deliveries.txt";
-const string PRODUCTS_FILE = "products.txt";
-const string SALES_FILE = "sales.txt";
-const string TRANSACTIONS_FILE = "transactions.txt";
-const string REPORTS_FILE = "business_reports.txt";
+const string DATA_DIR = "data";
+const string LOTS_FILE = "data/lot.txt";
+const string DELIVERY_FILE = "data/deliveries.txt";
+const string PRODUCTS_FILE = "data/produce.txt";
+const string SALES_FILE = "data/sales.txt";
+const string TRANSACTIONS_FILE = "data/transactions.txt";
+const string REPORTS_FILE = "data/business_report.txt";
 
 // ==================================================
 //                     COLOURS
@@ -1098,9 +1099,19 @@ vector<string> splitFields(const string& line, char delimiter)
     return fields;
 }
 
+// Make sure the data directory exists before reading or writing files
+bool ensureDataFolder()
+{
+    error_code error;
+    filesystem::create_directories(DATA_DIR, error);
+    return !error;
+}
+
 // Create a file with a header line when it is missing or empty
 bool ensureHeader(const string& path, const string& header)
 {
+    ensureDataFolder();
+
     error_code error;
     bool needsHeader = !filesystem::exists(path);
 
@@ -1163,7 +1174,7 @@ int findProductIndex(const vector<Product>& products, const string& grade)
 //                  INVENTORY FILES
 // ==================================================
 
-// Load stock from lots.txt
+// Load stock from data/lot.txt
 bool loadInventory(vector<Stock>& inventory)
 {
     const filesystem::path lotsPath =
@@ -1176,7 +1187,7 @@ bool loadInventory(vector<Stock>& inventory)
 
     if (!file)
     {
-        cout << Color::paint("Error: lots.txt file not found!", Color::RED) << "\n";
+        cout << Color::paint("Error: data/lot.txt file not found!", Color::RED) << "\n";
         return false;
     }
 
@@ -1243,11 +1254,11 @@ bool loadInventory(vector<Stock>& inventory)
     return true;
 }
 
-// Save updated stock into lots.txt
+// Save updated stock into data/lot.txt
 bool saveInventory(const vector<Stock>& inventory)
 {
     // LOTS_FILE is relative to the program's current working directory.
-    // Display the exact destination so you can open the correct lots.txt.
+    // Display the exact destination so you can open the correct data/lot.txt.
     const filesystem::path lotsPath =
         filesystem::absolute(filesystem::path(LOTS_FILE));
 
@@ -1258,7 +1269,7 @@ bool saveInventory(const vector<Stock>& inventory)
 
     if (!file.is_open())
     {
-        cout << Color::paint("Error: Unable to open lots.txt for writing!", Color::RED) << "\n";
+        cout << Color::paint("Error: Unable to open data/lot.txt for writing!", Color::RED) << "\n";
         cout << Color::paint("Check whether the folder is writable or the file is open elsewhere.",
                              Color::RED) << "\n";
         return false;
@@ -1293,7 +1304,7 @@ bool saveInventory(const vector<Stock>& inventory)
 
     if (file.fail())
     {
-        cout << Color::paint("Error: Could not close lots.txt properly!", Color::RED) << "\n";
+        cout << Color::paint("Error: Could not close data/lot.txt properly!", Color::RED) << "\n";
         return false;
     }
 
@@ -1301,7 +1312,7 @@ bool saveInventory(const vector<Stock>& inventory)
     return true;
 }
 
-// Append one dispatch entry to deliveries.txt (original behaviour)
+// Append one dispatch entry to data/deliveries.txt (original behaviour)
 bool saveDispatchRecord(int lotID, int quantity)
 {
     ofstream file(DELIVERY_FILE, ios::app);
@@ -1331,7 +1342,7 @@ bool saveProducts(const vector<Product>& products)
 
     if (!file)
     {
-        cout << Color::paint("Error: Unable to open products.txt for writing!",
+        cout << Color::paint("Error: Unable to open data/produce.txt for writing!",
                              Color::RED) << "\n";
         return false;
     }
@@ -1386,7 +1397,7 @@ bool loadProducts(vector<Product>& products)
 
     if (!file)
     {
-        cout << Color::paint("\nproducts.txt not found. A new catalog will be created "
+        cout << Color::paint("\ndata/produce.txt not found. A new catalog will be created "
                              "from the stock grades.", Color::YELLOW) << "\n";
         return true;
     }
@@ -1453,7 +1464,7 @@ bool loadProducts(vector<Product>& products)
     return true;
 }
 
-// Create catalog entries for grades found in lots.txt
+// Create catalog entries for grades found in data/lot.txt
 bool ensureProductCatalog(vector<Product>& products, const vector<Stock>& inventory)
 {
     bool added = false;
@@ -1483,12 +1494,12 @@ bool ensureProductCatalog(vector<Product>& products, const vector<Stock>& invent
     {
         if (!saveProducts(products))
         {
-            cout << Color::paint("Warning: products.txt could not be updated.",
+            cout << Color::paint("Warning: data/produce.txt could not be updated.",
                                  Color::RED) << "\n";
         }
         else
         {
-            cout << Color::paint("products.txt updated with the new grades.",
+            cout << Color::paint("data/produce.txt updated with the new grades.",
                                  Color::GREEN) << "\n";
         }
     }
@@ -1578,7 +1589,7 @@ bool loadSales(vector<Sale>& sales)
 
     if (!file)
     {
-        cout << Color::paint("\nNo sales.txt yet. A new sales history will be created.",
+        cout << Color::paint("\nNo data/sales.txt yet. A new sales history will be created.",
                              Color::YELLOW) << "\n";
         return true;
     }
@@ -1671,7 +1682,7 @@ bool appendSale(const Sale& sale)
 
     if (!file)
     {
-        cout << Color::paint("Error: Unable to open sales.txt for writing!", Color::RED) << "\n";
+        cout << Color::paint("Error: Unable to open data/sales.txt for writing!", Color::RED) << "\n";
         return false;
     }
 
@@ -1694,7 +1705,7 @@ bool appendSale(const Sale& sale)
 
     if (!saved)
     {
-        cout << Color::paint("Error: The sale could not be written to sales.txt!",
+        cout << Color::paint("Error: The sale could not be written to data/sales.txt!",
                              Color::RED) << "\n";
     }
 
@@ -2363,7 +2374,7 @@ void dispatchStock(vector<Stock>& inventory,
     // Update remaining stock
     lot.quantity -= quantity;
 
-    // Save updated stock into lots.txt
+    // Save updated stock into data/lot.txt
     if (!saveInventory(inventory))
     {
         lot.quantity = oldQuantity;
@@ -2400,7 +2411,7 @@ void dispatchStock(vector<Stock>& inventory,
 
         if (!saveInventory(inventory))
         {
-            cout << Color::paint("Critical: lots.txt could not be restored. "
+            cout << Color::paint("Critical: data/lot.txt could not be restored. "
                                  "Please check the file manually.", Color::RED) << "\n";
         }
 
@@ -2445,15 +2456,15 @@ void dispatchStock(vector<Stock>& inventory,
         { Cell{ "Sales Revenue", Color::WHITE }, Cell{ formatMoney(sale.revenue), Color::CYAN, "", true } },
         { Cell{ "Profit / Loss per Unit", Color::WHITE }, Cell{ formatMoney(profitPerUnit), profitColour, Color::BOLD, true } },
         { Cell{ "Total Profit / Loss", Color::WHITE }, Cell{ formatMoney(sale.profit), profitColour, Color::BOLD, true } },
-        { Cell{ "lots.txt", Color::WHITE }, Cell{ "Updated", Color::GREEN, Color::BOLD } },
-        { Cell{ "sales.txt", Color::WHITE }, Cell{ "Updated", Color::GREEN, Color::BOLD } },
-        { Cell{ "deliveries.txt", Color::WHITE },
+        { Cell{ "data/lot.txt", Color::WHITE }, Cell{ "Updated", Color::GREEN, Color::BOLD } },
+        { Cell{ "data/sales.txt", Color::WHITE }, Cell{ "Updated", Color::GREEN, Color::BOLD } },
+        { Cell{ "data/deliveries.txt", Color::WHITE },
           Cell{ historySaved ? "Updated" : "Not saved",
                 historySaved ? Color::GREEN : Color::YELLOW, Color::BOLD } },
-        { Cell{ "transactions.txt", Color::WHITE },
+        { Cell{ "data/transactions.txt", Color::WHITE },
           Cell{ transactionSaved ? "Updated" : "Not saved",
                 transactionSaved ? Color::GREEN : Color::YELLOW, Color::BOLD } },
-        { Cell{ "business_reports.txt", Color::WHITE },
+        { Cell{ "data/business_report.txt", Color::WHITE },
           Cell{ snapshotSaved ? "Updated" : "Not saved",
                 snapshotSaved ? Color::GREEN : Color::YELLOW, Color::BOLD } }
     };
@@ -2570,7 +2581,7 @@ void editProductPrice(vector<Product>& products,
             product.sellingPrice = oldValue;
         }
 
-        cout << Color::paint("\nCould not save products.txt. Change reverted.",
+        cout << Color::paint("\nCould not save data/produce.txt. Change reverted.",
                              Color::RED) << "\n";
         return;
     }
@@ -2710,7 +2721,7 @@ void adjustSellingPrices(vector<Product>& products,
     if (!saveProducts(products))
     {
         products = backup;
-        cout << Color::paint("\nCould not save products.txt. No prices were changed.",
+        cout << Color::paint("\nCould not save data/produce.txt. No prices were changed.",
                              Color::RED) << "\n";
         return;
     }
@@ -2771,7 +2782,7 @@ void renameProduct(vector<Product>& products, const vector<Stock>& inventory)
     if (!saveProducts(products))
     {
         product.name = oldName;
-        cout << Color::paint("\nCould not save products.txt. Name reverted.",
+        cout << Color::paint("\nCould not save data/produce.txt. Name reverted.",
                              Color::RED) << "\n";
         return;
     }
@@ -3758,7 +3769,7 @@ void showTransactionLog()
 
     if (!file)
     {
-        cout << Color::paint("\nNo transactions.txt found yet.", Color::YELLOW) << "\n";
+        cout << Color::paint("\nNo data/transactions.txt found yet.", Color::YELLOW) << "\n";
         return;
     }
 
@@ -3977,6 +3988,8 @@ void showMenu()
 
 int main()
 {
+    ensureDataFolder();
+
 #ifdef _WIN32
     // Make sure the ₹ symbol is printed correctly.
     SetConsoleOutputCP(CP_UTF8);
@@ -3996,14 +4009,14 @@ int main()
     vector<Product> products;
     vector<Sale> sales;
 
-    // Load current stock from lots.txt
+    // Load current stock from data/lot.txt
     if (!loadInventory(inventory))
     {
         return 1;
     }
 
     // Do not load and deduct deliveries again.
-    // lots.txt already stores the remaining quantities.
+    // data/lot.txt already stores the remaining quantities.
 
     loadProducts(products);
     ensureProductCatalog(products, inventory);

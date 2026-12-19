@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": true,
-      "cwd": "c:/Users/Rahul/OneDrive/Desktop/MCA NOTES/newinventory/inventory_v2",
-      "program": "c:/Users/Rahul/OneDrive/Desktop/MCA NOTES/newinventory/inventory_v2/build/Debug/outDebug",
+      "cwd": "c:/Users/Rahul/OneDrive/Desktop/MCA NOTES/newinventory",
+      "program": "c:/Users/Rahul/OneDrive/Desktop/MCA NOTES/newinventory/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [

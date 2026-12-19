@@ -17,16 +17,16 @@ Now it also knows:
 - **how much profit or loss** you made on every sale
 - your **sales history** and **profit/loss reports** by day, week, month, year, etc.
 
-Everything is stored in plain `.txt` files in the same folder. No database needed.
+Everything is stored in plain `.txt` files inside the `data` folder. No database needed.
 
 ---
 
 ## How to run it
 
-Open PowerShell in the project folder and run:
+Open PowerShell in the `inventory_v2` folder and run:
 
 ```powershell
-cd "C:\Users\Rahul\OneDrive\Desktop\MCA NOTES\newinventory"
+cd "C:\Users\Rahul\OneDrive\Desktop\MCA NOTES\newinventory\inventory_v2"
 .\inventory_v2.exe
 ```
 
@@ -36,8 +36,7 @@ If you ever change the code and need to rebuild:
 g++ -std=c++17 -O2 -static -s -o inventory_v2.exe inventory_v2.cpp
 ```
 
-> Run it from this folder. The program reads/writes the data files in the
-> folder you are currently in.
+> Run it from this folder. The program reads/writes the data files inside `data/`, which is resolved relative to the folder you are currently in.
 
 ---
 
@@ -62,7 +61,7 @@ g++ -std=c++17 -O2 -static -s -o inventory_v2.exe inventory_v2.cpp
 A **product is identified by its grade** (`A`, `B`, `C`, ...).
 Every lot with the same grade shares the same product name and prices.
 
-Your current `products.txt` looks like this:
+Your current `data/produce.txt` looks like this:
 
 ```text
 # grade|name|purchase_price|selling_price
@@ -77,8 +76,8 @@ Meaning:
 - Grade B: costs ₹9.75, sells for ₹14.25 → ₹4.50 profit per unit
 - Grade C: costs ₹6.00, sells for ₹9.50 → ₹3.50 profit per unit
 
-You can edit `products.txt` directly in Notepad/VS Code, or use option **6**.
-If you add a new grade to `lots.txt`, the program creates a product entry for it
+You can edit `data/produce.txt` directly in Notepad/VS Code, or use option **6**.
+If you add a new grade to `data/lot.txt`, the program creates a product entry for it
 automatically with 0.00 prices, and you set the prices in option 6.
 
 ### Option 6 submenu
@@ -110,11 +109,11 @@ Example: dispatch 10 units from Lot 1001 (Grade A, has 200 in stock).
 
 Then the program automatically:
 
-- reduces the lot quantity in `lots.txt`
-- saves the sale with invoice number `SLS-0001` in `sales.txt`
-- adds the original dispatch line to `deliveries.txt`
-- adds an audit entry to `transactions.txt`
-- adds a lifetime snapshot to `business_reports.txt`
+- reduces the lot quantity in `data/lot.txt`
+- saves the sale with invoice number `SLS-0001` in `data/sales.txt`
+- adds the original dispatch line to `data/deliveries.txt`
+- adds an audit entry to `data/transactions.txt`
+- adds a lifetime snapshot to `data/business_report.txt`
 
 If saving the sale fails, the stock quantity is restored (rolled back).
 If a selling or purchase price is not set yet, it asks for it and saves it
@@ -138,7 +137,7 @@ Each report shows:
 - best-performing products and worst-performing products
 - a trend by day/month/year when the period covers more than one
 
-Reports use the actual date & time saved in `sales.txt`, so they stay correct
+Reports use the actual date & time saved in `data/sales.txt`, so they stay correct
 even if you edit the file.
 
 ---
@@ -154,22 +153,22 @@ even if you edit the file.
 
 ---
 
-## Data files in this folder
+## Data files in the `data` folder
 
 | File | What it holds |
 |------|---------------|
-| `lots.txt` | Stock lots: `lotID grade quantity priority` (same format as before) |
-| `deliveries.txt` | Original dispatch log: `lotID quantity` (same format as before) |
-| `products.txt` | Product catalog: `grade|name|purchase_price|selling_price` |
-| `sales.txt` | One line per sale: invoice, time, lot, prices, revenue, cost, profit |
-| `transactions.txt` | Audit log of every sale and price change |
-| `business_reports.txt` | Running lifetime totals after each sale |
+| `data/lot.txt` | Stock lots: `lotID grade quantity priority` (same format as before) |
+| `data/deliveries.txt` | Original dispatch log: `lotID quantity` (same format as before) |
+| `data/produce.txt` | Product catalog: `grade|name|purchase_price|selling_price` |
+| `data/sales.txt` | One line per sale: invoice, time, lot, prices, revenue, cost, profit |
+| `data/transactions.txt` | Audit log of every sale and price change |
+| `data/business_report.txt` | Running lifetime totals after each sale |
 
 All are pipe-separated plain text, so you can open them in any editor or
 import them into Excel. The program never deletes old sales history.
 
 > Tip: back up this whole folder from time to time.
-> Right now `sales.txt`, `transactions.txt` and `business_reports.txt`
+> Right now `data/sales.txt`, `data/transactions.txt` and `data/business_report.txt`
 > contain only their header lines because no sale has been made yet.
 
 ---
