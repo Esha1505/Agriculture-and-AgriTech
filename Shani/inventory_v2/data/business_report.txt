@@ -1,1 +1,0 @@
-# datetime|event|invoice|quantity|revenue|cost|net_transaction|lifetime_revenue|lifetime_cost|lifetime_net

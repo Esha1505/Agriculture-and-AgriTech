@@ -1,4 +1,0 @@
-# grade|name|purchase_price|selling_price
-A|Grade A|12.50|18.00
-B|Grade B|9.75|14.25
-C|Grade C|6.00|9.50
